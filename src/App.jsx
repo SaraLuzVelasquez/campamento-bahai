@@ -612,7 +612,7 @@ function ConversacionesFamilia({ familiaId, currentUser, allProfiles, familiaNom
 }
 
 
-function PerfilFamiliaScreen({ familia: familiaInicial, allProfiles, currentUser, isAdmin, onClose, onEdit, onDelete, onSendMensaje }) {
+function PerfilFamiliaScreen({ familia: familiaInicial, allProfiles, currentUser, isAdmin, onClose, onEdit, onDelete, onSendMensaje, integrado = false }) {
   const [familia, setFamilia] = useState(familiaInicial);
   const [showEdit, setShowEdit] = useState(false);
   const [nota, setNota] = useState("");
@@ -650,12 +650,14 @@ function PerfilFamiliaScreen({ familia: familiaInicial, allProfiles, currentUser
   );
 
   return (
-    <div className="fixed inset-0 bg-gray-50 z-[60] flex flex-col overflow-hidden panel-lateral">
+    <div className={integrado ? "h-full bg-gray-50 rounded-[28px] flex flex-col overflow-hidden" : "fixed inset-0 bg-gray-50 z-[60] flex flex-col overflow-hidden panel-lateral"}>
       <div className="bg-white border-b border-gray-100 px-4 pt-12 pb-3 flex-shrink-0 lg:px-6 lg:pt-6">
-        <div className="flex items-center justify-between mb-3">
-          <button onClick={onClose} className="text-sm text-violet-500 font-medium">← Volver</button>
-          <button onClick={() => setShowEdit(true)} className="text-sm text-violet-500 font-medium">Editar</button>
-        </div>
+        {!integrado && (
+          <div className="flex items-center justify-between mb-3">
+            <button onClick={onClose} className="text-sm text-violet-500 font-medium">← Volver</button>
+            <button onClick={() => setShowEdit(true)} className="text-sm text-violet-500 font-medium">Editar</button>
+          </div>
+        )}
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-full bg-violet-100 flex items-center justify-center text-violet-700 font-bold text-lg flex-shrink-0">{familia.nombre[0]}</div>
           <div className="flex-1 min-w-0">
@@ -665,6 +667,7 @@ function PerfilFamiliaScreen({ familia: familiaInicial, allProfiles, currentUser
             </div>
             {familia.servicio && <p className="text-xs text-gray-500 mt-0.5">{familia.servicio}</p>}
           </div>
+          {integrado && <button onClick={() => setShowEdit(true)} className="text-sm text-violet-600 font-semibold bg-violet-50 hover:bg-violet-100 rounded-xl px-4 py-2 flex-shrink-0">Editar familia</button>}
         </div>
       </div>
 
@@ -721,8 +724,9 @@ function PerfilFamiliaScreen({ familia: familiaInicial, allProfiles, currentUser
 
       <div className="bg-white border-t border-gray-100 px-3 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex-shrink-0 relative">
         {showRemitenteMenu && (
-          <div className="fixed inset-0 z-10" onClick={() => setShowRemitenteMenu(false)}>
-            <div className="absolute bottom-16 left-3 bg-white rounded-2xl shadow-xl border border-gray-100 w-64 overflow-hidden" onClick={e => e.stopPropagation()}>
+          <>
+            <div className="fixed inset-0 z-10" onClick={() => setShowRemitenteMenu(false)} />
+            <div className="absolute z-20 bottom-full mb-2 left-3 bg-white rounded-2xl shadow-xl border border-gray-100 w-64 overflow-hidden" onClick={e => e.stopPropagation()}>
               <p className="px-4 pt-3 pb-1.5 text-[13px] text-gray-400 font-semibold uppercase tracking-wide">Escribir como...</p>
               <button onClick={() => { setRemitente("organizador"); setShowRemitenteMenu(false); }}
                 className={`w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 text-left ${remitente==="organizador"?"bg-violet-50":""}`}>
@@ -745,7 +749,7 @@ function PerfilFamiliaScreen({ familia: familiaInicial, allProfiles, currentUser
                 </div>
               </button>
             </div>
-          </div>
+          </>
         )}
         <div className="flex items-end gap-2">
           <button onClick={() => setShowRemitenteMenu(v => !v)}
@@ -807,7 +811,7 @@ function VisitaFormInline({ familiaId, currentUser, allProfiles, onSave, onCance
 }
 
 
-function FamiliaCard({ familia, visitas, tieneConversacion, respondido, currentUser, allProfiles, onAddVisita, onDeleteVisita, onEdit, onDelete, isAdmin, onAddOfrecimiento, onVerDetalle }) {
+function FamiliaCard({ familia, visitas, tieneConversacion, respondido, currentUser, allProfiles, onAddVisita, onDeleteVisita, onEdit, onDelete, isAdmin, onAddOfrecimiento, onVerDetalle, activa = false }) {
   const [expanded, setExpanded] = useState(false);
   const [accion, setAccion] = useState(null);
   const [showEdit, setShowEdit] = useState(false);
@@ -833,18 +837,19 @@ function FamiliaCard({ familia, visitas, tieneConversacion, respondido, currentU
   );
 
   return (
-    <button onClick={() => onVerDetalle(familia)}
-      className="w-full bg-white rounded-2xl shadow-sm border border-gray-100 px-4 py-4 flex items-center gap-3 hover:border-violet-200 transition-all active:bg-gray-50 text-left">
+    <button onClick={() => onVerDetalle(familia)} aria-current={activa || undefined}
+      className={`w-full bg-white rounded-2xl shadow-sm border ${activa ? "border-violet-600 ring-1 ring-violet-600" : "border-gray-100"} px-4 py-4 flex items-center gap-3 hover:border-violet-200 transition-all active:bg-gray-50 text-left`}>
       <div className="w-10 h-10 rounded-full bg-violet-100 flex items-center justify-center text-violet-700 font-bold flex-shrink-0">{familia.nombre[0]}</div>
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap mb-0.5"><span className="font-semibold text-gray-800">{familia.nombre}</span><Badge text={familia.grado} /></div>
+        <div className="flex items-center gap-2 flex-wrap mb-0.5"><span className="font-semibold text-gray-800">{familia.nombre}</span><Badge text={familia.grado} />
+        {tieneConversacion && (respondido
+          ? <span className="text-xs bg-emerald-100 text-emerald-600 px-2 py-0.5 rounded-full font-medium">✅ Respondió</span>
+          : <span className="text-xs bg-amber-100 text-amber-600 px-2 py-0.5 rounded-full font-medium">⏳ Sin responder</span>)}
+        </div>
         {familia.hijos?.length > 0 && <p className="text-xs text-gray-500 truncate">{familia.hijos.map(h=>typeof h==="string"?h:`${h.nombre||"—"}${h.edad?`, ${h.edad}a`:""}`).join(" · ")}</p>}
         {familia.servicio && <p className="text-[13px] text-gray-500 truncate mt-0.5">{familia.servicio}</p>}
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
-        {tieneConversacion && (respondido
-          ? <span className="text-xs bg-emerald-100 text-emerald-600 px-2 py-0.5 rounded-full font-medium">✅ Respondió</span>
-          : <span className="text-xs bg-amber-100 text-amber-600 px-2 py-0.5 rounded-full font-medium">⏳ Sin responder</span>)}
         {visitas.length > 0 && <span className="text-xs bg-violet-100 text-violet-600 px-2 py-0.5 rounded-full font-medium">{visitas.length}v</span>}
         <span className="text-gray-500 text-sm">›</span>
       </div>
@@ -2679,6 +2684,18 @@ function PublicApp({ talleres, ofrecimientos, familias, excursiones, onAddTaller
 }
 
 
+function useEsEscritorio() {
+  const consulta = "(min-width: 1024px)";
+  const [es, setEs] = useState(() => window.matchMedia(consulta).matches);
+  useEffect(() => {
+    const m = window.matchMedia(consulta);
+    const cambio = () => setEs(m.matches);
+    m.addEventListener("change", cambio);
+    return () => m.removeEventListener("change", cambio);
+  }, []);
+  return es;
+}
+
 const TITULOS = { home: "Inicio", familias: "Familias", participantes: "Participantes", voluntarios: "Voluntarios", servicios: "Talleres y servicios", actividad: "Visitas" };
 
 // ── MAIN APP ──────────────────────────────────────────────────────────────────
@@ -2699,7 +2716,6 @@ export default function App() {
   const [busqueda, setBusqueda] = useState("");
   const [filtroRol, setFiltroRol] = useState("Todos");
   const [filtroCurso, setFiltroCurso] = useState("Todos");
-  const [filtrosActivos, setFiltrosActivos] = useState([]); // subset de "Respondio" | "SinResponder" | "Hoy" | "SinModificar", combinables
   const [showFiltro, setShowFiltro] = useState(false);
   const [showFiltroCurso, setShowFiltroCurso] = useState(false);
   const [showNuevaFamilia, setShowNuevaFamilia] = useState(false);
@@ -2708,6 +2724,7 @@ export default function App() {
   const [showAdmin, setShowAdmin] = useState(false);
   const [showComunicados, setShowComunicados] = useState(false);
   const [showAsistente, setShowAsistente] = useState(false);
+  const esEscritorio = useEsEscritorio();
   const [listaPanel, setListaPanel] = useState(null); // { titulo, ids } — lista abierta desde el panel de inicio
   const [detalleTarget, setDetalleTarget] = useState(null);
   const [familiaPerfilTarget, setFamiliaPerfilTarget] = useState(null);
@@ -2835,7 +2852,7 @@ export default function App() {
     else setMenu(id);
   };
   const buscar = (texto) => { setBusqueda(texto); if (texto) irA("familias"); };
-  const irLimpio = (id) => { setBusqueda(""); setFiltroRol("Todos"); setFiltroCurso("Todos"); setFiltrosActivos([]); irA(id); };
+  const irLimpio = (id) => { setBusqueda(""); setFiltroRol("Todos"); setFiltroCurso("Todos"); setFamiliaPerfilTarget(null); irA(id); };
 
   const NAV_ITEMS = [
     { id: "home", label: "Inicio", icon: "🏠" },
@@ -2851,10 +2868,6 @@ export default function App() {
   const ultimaConvPorFamilia = {};
   conversaciones.forEach(c => { ultimaConvPorFamilia[c.familia_id] = c; }); // ordenadas ascendente: la última sobreescribe
   const haRespondido = (familiaId) => !!ultimaConvPorFamilia[familiaId] && !ultimaConvPorFamilia[familiaId].autor_id;
-  const esModificadoHoy = (familiaId) => {
-    const c = ultimaConvPorFamilia[familiaId];
-    return !!c && new Date(c.created_at).toDateString() === new Date().toDateString();
-  };
   const totalRespondieron = familias.filter(f => haRespondido(f.id)).length;
   const totalSinResponder = familias.length - totalRespondieron;
 
@@ -2869,26 +2882,25 @@ export default function App() {
     return { curso, total, respondieron };
   });
 
-  const opcionesFiltro = [
-    { id: "Respondio", label: "✅ Respondieron" },
-    { id: "SinResponder", label: "⏳ Sin responder" },
-    { id: "Hoy", label: "🕐 Modificado hoy" },
-    { id: "SinModificar", label: "🗓️ Sin modificar" },
-  ];
-  const toggleFiltro = (id) => setFiltrosActivos(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
-
   const familiasFiltradas = familias.filter(f => {
     const q = busqueda.toLowerCase();
     const matchQ = !q || f.nombre.toLowerCase().includes(q) || f.hijos?.some(h => (typeof h==="string"?h:h.nombre)?.toLowerCase().includes(q));
     const matchR = filtroRol==="Todos" || f.grado===filtroRol;
     const matchCurso = filtroCurso==="Todos" || (f.hijos || []).some(h => (typeof h==="string" ? "Huevito" : (h.curso || "Huevito")) === filtroCurso);
-    // Dentro de cada grupo se combinan con OR; entre grupos, con AND
-    const estadoActivos = filtrosActivos.filter(x => x === "Respondio" || x === "SinResponder");
-    const matchEstado = estadoActivos.length === 0 || estadoActivos.some(x => x === "Respondio" ? haRespondido(f.id) : !haRespondido(f.id));
-    const fechaActivos = filtrosActivos.filter(x => x === "Hoy" || x === "SinModificar");
-    const matchFecha = fechaActivos.length === 0 || fechaActivos.some(x => x === "Hoy" ? esModificadoHoy(f.id) : !esModificadoHoy(f.id));
-    return matchQ && matchR && matchCurso && matchEstado && matchFecha;
+    return matchQ && matchR && matchCurso;
   }).sort((a,b) => a.nombre.localeCompare(b.nombre, "es"));
+
+  // En ordenador, dentro de Familias, el chat se ve al lado de la lista; si no hay
+  // ninguna elegida se muestra la primera. En el resto se abre por encima.
+  const chatIntegrado = esEscritorio && menu === "confirmados" && tab === "familias";
+  const familiaAbierta = chatIntegrado ? (familiasFiltradas.find(f => f.id === familiaPerfilTarget?.id) || familiasFiltradas[0]) : null;
+  const propsPerfil = {
+    allProfiles, currentUser: user, isAdmin,
+    onClose: () => setFamiliaPerfilTarget(null),
+    onEdit: (f) => { handleEditFamilia(f); setFamiliaPerfilTarget(f); },
+    onDelete: (id) => { handleDeleteFamilia(id); setFamiliaPerfilTarget(null); },
+    onSendMensaje: (c) => setConversaciones(prev => [...prev, c]),
+  };
 
   return (
     <>
@@ -2906,15 +2918,8 @@ export default function App() {
           </div>
         </FullScreen>
       )}
-      {familiaPerfilTarget && (
-        <PerfilFamiliaScreen
-          familia={familiaPerfilTarget}
-          allProfiles={allProfiles} currentUser={user} isAdmin={isAdmin}
-          onClose={() => setFamiliaPerfilTarget(null)}
-          onEdit={(f) => { handleEditFamilia(f); setFamiliaPerfilTarget(f); }}
-          onDelete={(id) => { handleDeleteFamilia(id); setFamiliaPerfilTarget(null); }}
-          onSendMensaje={(c) => setConversaciones(prev => [...prev, c])}
-        />
+      {familiaPerfilTarget && !chatIntegrado && (
+        <PerfilFamiliaScreen key={familiaPerfilTarget.id} familia={familiaPerfilTarget} {...propsPerfil} />
       )}
       {showNuevaFamilia && (
         <FullScreen title="Nueva familia" onBack={() => setShowNuevaFamilia(false)}>
@@ -2976,12 +2981,12 @@ export default function App() {
         </div>
 
         {/* Content */}
-        <div className="flex-1 min-w-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4 lg:p-5 lg:space-y-5">
+        <div className={`flex-1 min-w-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4 lg:p-5 lg:space-y-5 ${chatIntegrado ? "lg:flex lg:flex-col lg:overflow-hidden" : ""}`}>
           <BarraSuperior titulo={menu==="home" ? `Hola, ${profile?.nombre || ""}` : TITULOS[seccion]} subtitulo={menu==="home" ? "Así va el campamento" : null}
             busqueda={busqueda} onBuscar={buscar} nombre={profile?.nombre} rol={isAdmin ? "Administración" : "Organización"} offline={offline} />
           {menu==="home" && (
             <PanelInicio familias={familias} voluntarios={voluntarios} talleres={talleres} conversaciones={conversaciones} perfiles={allProfiles} cursos={CURSOS} esAdmin={isAdmin} semanaPorGrado={insightsPorGrado}
-              onIr={irLimpio} onVerCurso={(c) => { irLimpio("familias"); setFiltroCurso(c); }} onVerEstado={(e) => { irLimpio("familias"); setFiltrosActivos([e]); }}
+              onIr={irLimpio} onVerCurso={(c) => { irLimpio("familias"); setFiltroCurso(c); }}
               onVerFamilia={setFamiliaPerfilTarget} onVerLista={(titulo, lista) => setListaPanel({ titulo, ids: lista.map(f => f.id) })}
               onNuevaFamilia={() => setShowNuevaFamilia(true)} onComunicados={() => setShowComunicados(true)} onAsistente={() => setShowAsistente(true)} onAdmin={() => setShowAdmin(true)} />
           )}
@@ -3008,12 +3013,12 @@ export default function App() {
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                 <p className="text-[13px] font-semibold text-gray-400 uppercase tracking-wide px-4 pt-4 pb-2">Estado de conversaciones</p>
                 <div className="grid grid-cols-2 gap-3 px-4 pb-4">
-                  <button onClick={() => { setMenu("confirmados"); setTab("familias"); setFiltrosActivos(["Respondio"]); }}
+                  <button onClick={() => { setListaPanel({ titulo: "Han respondido", ids: familias.filter(f => haRespondido(f.id)).map(f => f.id) }); }}
                     className="bg-emerald-50 rounded-xl p-3 text-center hover:bg-emerald-100 transition-all active:scale-95">
                     <p className="text-2xl font-bold text-emerald-600">{totalRespondieron}</p>
                     <p className="text-xs text-emerald-700 font-medium mt-0.5">✅ Respondieron</p>
                   </button>
-                  <button onClick={() => { setMenu("confirmados"); setTab("familias"); setFiltrosActivos(["SinResponder"]); }}
+                  <button onClick={() => { setListaPanel({ titulo: "Sin responder", ids: familias.filter(f => !haRespondido(f.id)).map(f => f.id) }); }}
                     className="bg-amber-50 rounded-xl p-3 text-center hover:bg-amber-100 transition-all active:scale-95">
                     <p className="text-2xl font-bold text-amber-600">{totalSinResponder}</p>
                     <p className="text-xs text-amber-700 font-medium mt-0.5">⏳ Sin responder</p>
@@ -3024,7 +3029,7 @@ export default function App() {
                 <p className="text-[13px] font-semibold text-gray-400 uppercase tracking-wide px-4 pt-4 pb-2">Actividad de la última semana por grado</p>
                 <div className="px-4 pb-4 space-y-3">
                   {insightsPorGrado.map(({ curso, total, respondieron }) => (
-                    <button key={curso} onClick={() => { setMenu("confirmados"); setTab("familias"); setFiltroCurso(curso); setFiltrosActivos([]); }}
+                    <button key={curso} onClick={() => { setMenu("confirmados"); setTab("familias"); setFiltroCurso(curso); }}
                       className="w-full flex items-center gap-3 text-left">
                       <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm flex-shrink-0 ${GRADO_COLOR[curso] || "bg-gray-100 text-gray-600"}`}>{GRADO_ICONS[curso]}</div>
                       <div className="flex-1 min-w-0">
@@ -3069,17 +3074,15 @@ export default function App() {
 
           {menu==="confirmados" && tab==="familias" && (
             <>
-              <button onClick={() => setShowNuevaFamilia(true)} className="w-full py-3 bg-violet-600 text-white rounded-2xl text-sm font-semibold hover:bg-violet-700 lg:w-auto lg:px-6">+ Nueva familia</button>
-              <input type="text" placeholder="Buscar familia o hijo..." value={busqueda} onChange={e=>setBusqueda(e.target.value)}
-                className="lg:hidden w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-300 bg-white" />
-              <div className="flex gap-2 lg:max-w-sm">
-                <div className="relative flex-1 min-w-0">
+              <div className="flex gap-2">
+                <button onClick={() => setShowNuevaFamilia(true)} className="flex-shrink-0 px-4 lg:px-6 py-3 bg-violet-600 text-white rounded-xl text-sm font-semibold hover:bg-violet-700">+ Nueva familia</button>
+                <div className="relative flex-1 min-w-0 lg:flex-none lg:w-40">
                   <button onClick={() => setShowFiltro(!showFiltro)}
-                    className={`w-full flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl text-sm font-semibold border transition-all truncate ${filtroRol!=="Todos"?"bg-violet-600 text-white border-violet-600":"bg-white text-gray-600 border-gray-200"}`}>
+                    className={`w-full flex items-center justify-center gap-1 px-3 h-full rounded-xl text-sm font-semibold border transition-all truncate ${filtroRol!=="Todos"?"bg-violet-600 text-white border-violet-600":"bg-white text-gray-600 border-gray-200"}`}>
                     {filtroRol==="Todos"?"Filtrar":filtroRol} ▾
                   </button>
                   {showFiltro && (
-                    <div className="absolute right-0 top-12 bg-white rounded-2xl shadow-lg border border-gray-100 z-20 w-40 overflow-hidden">
+                    <div className="absolute right-0 lg:right-auto lg:left-0 top-14 bg-white rounded-2xl shadow-lg border border-gray-100 z-20 w-40 overflow-hidden">
                       {roles.map(r=>(
                         <button key={r} onClick={() => { setFiltroRol(r); setShowFiltro(false); }}
                           className={`w-full text-left px-4 py-3 text-sm ${filtroRol===r?"bg-violet-50 text-violet-700 font-semibold":"text-gray-600 hover:bg-gray-50"}`}>{r}</button>
@@ -3087,13 +3090,13 @@ export default function App() {
                     </div>
                   )}
                 </div>
-                <div className="relative flex-1 min-w-0">
+                <div className="relative flex-1 min-w-0 lg:flex-none lg:w-40">
                   <button onClick={() => setShowFiltroCurso(!showFiltroCurso)}
-                    className={`w-full flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl text-sm font-semibold border transition-all truncate ${filtroCurso!=="Todos"?"bg-violet-600 text-white border-violet-600":"bg-white text-gray-600 border-gray-200"}`}>
+                    className={`w-full flex items-center justify-center gap-1 px-3 h-full rounded-xl text-sm font-semibold border transition-all truncate ${filtroCurso!=="Todos"?"bg-violet-600 text-white border-violet-600":"bg-white text-gray-600 border-gray-200"}`}>
                     {filtroCurso==="Todos"?"Grado":filtroCurso} ▾
                   </button>
                   {showFiltroCurso && (
-                    <div className="absolute right-0 top-12 bg-white rounded-2xl shadow-lg border border-gray-100 z-20 w-48 overflow-hidden">
+                    <div className="absolute right-0 lg:right-auto lg:left-0 top-14 bg-white rounded-2xl shadow-lg border border-gray-100 z-20 w-48 overflow-hidden">
                       {["Todos", ...CURSOS].map(c=>(
                         <button key={c} onClick={() => { setFiltroCurso(c); setShowFiltroCurso(false); }}
                           className={`w-full flex items-center gap-2 text-left px-4 py-3 text-sm ${filtroCurso===c?"bg-violet-50 text-violet-700 font-semibold":"text-gray-600 hover:bg-gray-50"}`}>
@@ -3107,27 +3110,22 @@ export default function App() {
                   )}
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {opcionesFiltro.map(o=>{
-                  const activo = filtrosActivos.includes(o.id);
-                  return (
-                    <button key={o.id} onClick={() => toggleFiltro(o.id)}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all border ${activo?"bg-violet-600 text-white border-violet-600":"bg-white text-gray-600 border-gray-200"}`}>
-                      <span className={`w-3.5 h-3.5 rounded flex items-center justify-center text-[9px] flex-shrink-0 ${activo?"bg-white text-violet-600":"border border-gray-300"}`}>{activo?"✓":""}</span>
-                      {o.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="space-y-2.5 lg:space-y-0 lg:grid lg:grid-cols-2 2xl:grid-cols-3 lg:gap-3">
+              <input type="text" placeholder="Buscar familia o hijo..." value={busqueda} onChange={e=>setBusqueda(e.target.value)}
+                className="lg:hidden w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-300 bg-white" />
+              <div className="lg:flex-1 lg:min-h-0 lg:grid lg:grid-cols-[minmax(300px,2fr)_3fr] lg:gap-5">
+              <div className="space-y-2.5 lg:overflow-y-auto lg:p-0.5 lg:pb-4">
                 {familiasFiltradas.map(f=>(
                   <FamiliaCard key={f.id} familia={f} visitas={visitas.filter(v=>v.familia_id===f.id)}
                     tieneConversacion={!!ultimaConvPorFamilia[f.id]} respondido={haRespondido(f.id)}
                     currentUser={user} allProfiles={allProfiles} onAddVisita={handleAddVisita} onDeleteVisita={handleDeleteVisita}
                     onEdit={handleEditFamilia} onDelete={handleDeleteFamilia} isAdmin={isAdmin}
-                    onAddOfrecimiento={handleAddOfrecimiento} onVerDetalle={setFamiliaPerfilTarget} />
+                    onAddOfrecimiento={handleAddOfrecimiento} onVerDetalle={setFamiliaPerfilTarget} activa={familiaAbierta?.id===f.id} />
                 ))}
                 {familiasFiltradas.length===0 && <p className="text-center text-gray-400 py-8">Sin resultados</p>}
+              </div>
+              {familiaAbierta && (
+                <PerfilFamiliaScreen key={familiaAbierta.id} integrado familia={familiaAbierta} {...propsPerfil} />
+              )}
               </div>
             </>
           )}

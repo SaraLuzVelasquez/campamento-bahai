@@ -140,7 +140,7 @@ function conversacionesPorSemana(conversaciones) {
 
 export function PanelInicio({
   publico = false, familias, voluntarios, talleres, conversaciones = [], perfiles = [], cursos, esAdmin, semanaPorGrado = [],
-  onIr, onVerCurso, onVerEstado, onVerFamilia, onVerLista, onNuevaFamilia, onComunicados, onAsistente, onAdmin, onEntrar,
+  onIr, onVerCurso, onVerFamilia, onVerLista, onNuevaFamilia, onComunicados, onAsistente, onAdmin, onEntrar,
 }) {
   const [copiado, setCopiado] = useState("");
   const enlace = `${window.location.origin}/inscripcion`;
@@ -160,7 +160,7 @@ export function PanelInicio({
   const esperando = familias.filter(f => ultima[f.id]?.autor_id).length;
   const sinHablar = familias.length - respondieron - esperando;
   const estados = [
-    { n: respondieron, label: "Han respondido", clase: "bg-violet-600 text-white", ver: () => onVerEstado("Respondio") },
+    { n: respondieron, label: "Han respondido", clase: "bg-violet-600 text-white", ver: () => onVerLista("Han respondido", familias.filter(f => ultima[f.id] && !ultima[f.id].autor_id)) },
     { n: esperando, label: "Esperan respuesta", clase: "bg-tinta rayado text-white", ver: () => onVerLista("Esperan respuesta", familias.filter(f => ultima[f.id]?.autor_id)) },
     { n: sinHablar, label: "Sin conversación", clase: "bg-gray-300 text-tinta", ver: () => onVerLista("Sin conversación", familias.filter(f => !ultima[f.id])) },
   ];
