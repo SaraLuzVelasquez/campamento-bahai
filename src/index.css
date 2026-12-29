@@ -3,3 +3,30 @@
 @tailwind utilities;
 
 * { font-size: max(14px, 1em); }
+
+.titulo-ancho { font-stretch: 118%; letter-spacing: -0.01em; }
+
+.rayado {
+  background-image: repeating-linear-gradient(115deg, rgb(255 255 255 / .13) 0 2px, transparent 2px 7px);
+}
+
+:where(:focus-visible) { outline: 2px solid #3a46f2; outline-offset: 2px; }
+
+@media (min-width: 1024px) {
+  .fondo-panel {
+    background:
+      radial-gradient(60% 45% at 45% 0%, #fdeeea 0%, transparent 70%),
+      radial-gradient(55% 60% at 85% 25%, #dcdcff 0%, transparent 75%),
+      #eff1f9;
+  }
+  /* En ordenador las fichas y formularios se abren como panel lateral */
+  .panel-lateral {
+    left: auto; width: min(600px, 100vw);
+    border-radius: 28px 0 0 28px;
+    box-shadow: 0 0 0 100vmax rgb(23 24 28 / .38);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

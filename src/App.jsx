@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { MenuLateral, BarraSuperior, PanelInicio } from "./Escritorio.jsx";
 
 const supabase = createClient(
   "https://uufznuiclxuevcpznwll.supabase.co",
@@ -39,8 +40,8 @@ function Badge({ text }) {
 
 function FullScreen({ title, onBack, children }) {
   return (
-    <div className="fixed inset-0 bg-gray-50 z-50 flex flex-col overflow-hidden">
-      <div className="bg-white border-b border-gray-100 px-4 pt-12 pb-3 flex-shrink-0">
+    <div className="fixed inset-0 bg-gray-50 z-50 flex flex-col overflow-hidden panel-lateral">
+      <div className="bg-white border-b border-gray-100 px-4 pt-12 pb-3 flex-shrink-0 lg:px-6 lg:pt-6">
         <button onClick={onBack} className="text-sm text-violet-500 font-medium mb-2">← Volver</button>
         {title && <h2 className="text-lg font-bold text-gray-900">{title}</h2>}
       </div>
@@ -178,7 +179,7 @@ function AuthScreen({ onAuth }) {
         </div>
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
           {mode !== "recover" && (
-            <div className="flex gap-1 bg-gray-100 rounded-xl p-1">
+            <div className="flex gap-1 bg-gray-100 lg:bg-white/70 rounded-xl p-1 lg:max-w-sm">
               {["login","register"].map(m => (
                 <button key={m} onClick={() => { setMode(m); setError(""); setSuccess(""); }}
                   className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-all ${mode===m?"bg-white text-violet-700 shadow-sm":"text-gray-500"}`}>
@@ -426,7 +427,7 @@ function DetalleScreen({ familia, visitas, currentUser, allProfiles, onAddVisita
   const sorted = [...visitas].sort((a,b) => b.fecha.localeCompare(a.fecha));
 
   return (
-    <div className="fixed inset-0 bg-gray-50 z-[60] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 bg-gray-50 z-[60] flex flex-col overflow-hidden panel-lateral">
       <div className="bg-white border-b border-gray-100 px-4 pt-4 pb-3 flex-shrink-0">
         <button onClick={onClose} className="text-sm text-violet-500 font-medium mb-3">← Volver</button>
         <div className="flex items-center gap-3 mb-2">
@@ -444,7 +445,7 @@ function DetalleScreen({ familia, visitas, currentUser, allProfiles, onAddVisita
             <Badge text={familia.contacto2_parentesco} />
           </div>
         )}
-        <div className="flex gap-1 bg-gray-100 rounded-xl p-1">
+        <div className="flex gap-1 bg-gray-100 lg:bg-white/70 rounded-xl p-1 lg:max-w-sm">
           {[
             { id: "conversaciones", label: `💬 Conv.${conversaciones.length > 0 ? ` (${conversaciones.length})` : ""}` },
             { id: "visitas", label: `📖 Visitas${visitas.length > 0 ? ` (${visitas.length})` : ""}` },
@@ -649,8 +650,8 @@ function PerfilFamiliaScreen({ familia: familiaInicial, allProfiles, currentUser
   );
 
   return (
-    <div className="fixed inset-0 bg-gray-50 z-[60] flex flex-col overflow-hidden">
-      <div className="bg-white border-b border-gray-100 px-4 pt-12 pb-3 flex-shrink-0">
+    <div className="fixed inset-0 bg-gray-50 z-[60] flex flex-col overflow-hidden panel-lateral">
+      <div className="bg-white border-b border-gray-100 px-4 pt-12 pb-3 flex-shrink-0 lg:px-6 lg:pt-6">
         <div className="flex items-center justify-between mb-3">
           <button onClick={onClose} className="text-sm text-violet-500 font-medium">← Volver</button>
           <button onClick={() => setShowEdit(true)} className="text-sm text-violet-500 font-medium">Editar</button>
@@ -936,9 +937,9 @@ function VoluntariosView({ voluntarios, isAdmin, onAdd, onEdit }) {
           <VoluntarioForm voluntario={editTarget} onSave={(v) => { onEdit(v); setEditTarget(null); }} onCancel={() => setEditTarget(null)} />
         </Popup>
       )}
-      <button onClick={() => setShowForm(true)} className="w-full py-3 bg-violet-600 text-white rounded-2xl text-sm font-semibold hover:bg-violet-700">+ Añadir voluntario</button>
+      <button onClick={() => setShowForm(true)} className="w-full py-3 bg-violet-600 text-white rounded-2xl text-sm font-semibold hover:bg-violet-700 lg:w-auto lg:px-6">+ Añadir voluntario</button>
       {voluntarios.length === 0 ? <p className="text-center text-gray-400 py-12">Sin voluntarios</p> : (
-        <div className="space-y-2.5">{voluntarios.map(v => (
+        <div className="space-y-2.5 lg:space-y-0 lg:grid lg:grid-cols-2 2xl:grid-cols-3 lg:gap-3">{voluntarios.map(v => (
           <VoluntarioCard key={v.id} voluntario={v} isAdmin={isAdmin} onEdit={() => setEditTarget(v)} />
         ))}</div>
       )}
@@ -1000,9 +1001,9 @@ function OfrecimientosView({ ofrecimientos, familias, onAdd, onDelete }) {
           <OfrecimientoForm familias={familias} onSave={(o) => { onAdd(o); setShowForm(false); }} onCancel={() => setShowForm(false)} />
         </Popup>
       )}
-      <button onClick={() => setShowForm(true)} className="w-full py-3 bg-violet-600 text-white rounded-2xl text-sm font-semibold hover:bg-violet-700">+ Añadir ofrecimiento</button>
+      <button onClick={() => setShowForm(true)} className="w-full py-3 bg-violet-600 text-white rounded-2xl text-sm font-semibold hover:bg-violet-700 lg:w-auto lg:px-6">+ Añadir ofrecimiento</button>
       {ofrecimientos.length === 0 ? <p className="text-center text-gray-400 py-12">Sin ofrecimientos</p> : (
-        <div className="space-y-2.5">{[...ofrecimientos].sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(o => {
+        <div className="space-y-2.5 lg:space-y-0 lg:grid lg:grid-cols-2 2xl:grid-cols-3 lg:gap-3">{[...ofrecimientos].sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(o => {
           const familia = familias?.find(f=>f.id===o.familia_id);
           return (
             <div key={o.id} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
@@ -1106,8 +1107,8 @@ function TallerCard({ taller: t, onEdit }) {
 
 function Popup({ title, onClose, children }) {
   return (
-    <div className="fixed inset-0 bg-black/40 z-[70] flex items-end justify-center" onClick={onClose}>
-      <div className="bg-white rounded-t-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+    <div className="fixed inset-0 bg-black/40 z-[70] flex items-end lg:items-center justify-center" onClick={onClose}>
+      <div className="bg-white rounded-t-3xl lg:rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="px-4 pt-5 pb-3 flex items-center justify-between border-b border-gray-100">
           <h3 className="text-lg font-bold text-gray-900">{title}</h3>
           <button onClick={onClose} className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center text-gray-500 text-sm">✕</button>
@@ -1138,9 +1139,9 @@ function TalleresView({ talleres, onAdd, onEdit, onDelete }) {
         <span className="text-2xl">🎨</span>
         <div><p className="text-sm font-semibold text-amber-800">Hacen falta {Math.max(0, 16 - talleres.length)} talleres</p><p className="text-[13px] text-amber-600">{talleres.length} de 16 registrados</p></div>
       </div>
-      <button onClick={() => setShowForm(true)} className="w-full py-3 bg-violet-600 text-white rounded-2xl text-sm font-semibold hover:bg-violet-700">+ Añadir taller</button>
+      <button onClick={() => setShowForm(true)} className="w-full py-3 bg-violet-600 text-white rounded-2xl text-sm font-semibold hover:bg-violet-700 lg:w-auto lg:px-6">+ Añadir taller</button>
       {talleres.length === 0 ? <p className="text-center text-gray-400 py-12">Sin talleres</p> : (
-        <div className="space-y-3">{talleres.map(t => (
+        <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-2 2xl:grid-cols-3 lg:gap-3">{talleres.map(t => (
           <TallerCard key={t.id} taller={t} onEdit={() => setEditTarget(t)} />
         ))}</div>
       )}
@@ -1352,8 +1353,8 @@ function CalendarioView({ ofrecimientos, talleres, familias, excursiones, onAddO
 
       {/* Pop-up añadir */}
       {showAdd && (
-        <div className="fixed inset-0 bg-black/40 z-[70] flex items-end justify-center" onClick={() => { setShowAdd(false); setAddTipo(null); }}>
-          <div className="bg-white rounded-t-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 bg-black/40 z-[70] flex items-end lg:items-center justify-center" onClick={() => { setShowAdd(false); setAddTipo(null); }}>
+          <div className="bg-white rounded-t-3xl lg:rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="px-4 pt-5 pb-3 flex items-center justify-between border-b border-gray-100">
               <h3 className="text-lg font-bold text-gray-900">
                 {addTipo ? (addTipo==="ofrecimiento"?"Nuevo ofrecimiento":addTipo==="taller"?"Nuevo taller":"Nueva excursión") : "¿Qué quieres añadir?"}
@@ -1743,7 +1744,7 @@ function ServiciosView({ talleres, ofrecimientos, familias, onAddTaller, onEditT
   const [tab, setTab] = useState("ofrecimientos");
   return (
     <div className="space-y-4">
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1">
+      <div className="flex gap-1 bg-gray-100 lg:bg-white/70 rounded-xl p-1 lg:max-w-sm">
         {[{id:"ofrecimientos",label:"Ofrecimientos"},{id:"talleres",label:"Talleres"}].map(t=>(
           <button key={t.id} onClick={()=>setTab(t.id)} className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all ${tab===t.id?"bg-white text-violet-700 shadow-sm":"text-gray-500"}`}>{t.label}</button>
         ))}
@@ -2116,8 +2117,8 @@ function AsistenteIA({ familias, voluntarios, talleres, ofrecimientos, onClose }
   ];
 
   return (
-    <div className="fixed inset-0 bg-gray-50 z-[60] flex flex-col overflow-hidden">
-      <div className="bg-white border-b border-gray-100 px-4 pt-12 pb-3 flex-shrink-0">
+    <div className="fixed inset-0 bg-gray-50 z-[60] flex flex-col overflow-hidden panel-lateral">
+      <div className="bg-white border-b border-gray-100 px-4 pt-12 pb-3 flex-shrink-0 lg:px-6 lg:pt-6">
         <button onClick={onClose} className="text-sm text-violet-500 font-medium mb-2">← Volver</button>
         <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">🤖 Preguntar a la IA</h2>
         <p className="text-xs text-gray-500 mt-0.5">Responde usando los datos de familias, voluntarios, talleres y conversaciones</p>
@@ -2371,13 +2372,13 @@ function ActividadView({ familias, allProfiles, currentUser, visitas, onAddVisit
   return (
     <div className="space-y-3">
       <button onClick={() => setShowNuevo(true)}
-        className="w-full py-3.5 bg-violet-600 text-white rounded-2xl text-sm font-semibold hover:bg-violet-700 transition-all flex items-center justify-center gap-2">
+        className="w-full py-3.5 bg-violet-600 text-white rounded-2xl text-sm font-semibold hover:bg-violet-700 lg:w-auto lg:px-6 transition-all flex items-center justify-center gap-2">
         📖 Nueva visita
       </button>
       {sorted.length === 0 ? (
         <div className="text-center py-16"><p className="text-4xl mb-3">📖</p><p className="text-gray-400 text-sm">Sin visitas aún</p></div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-2.5 lg:space-y-0 lg:grid lg:grid-cols-2 2xl:grid-cols-3 lg:gap-3">
           {sorted.map((v) => {
             const familia = familias.find(f => f.id === v.familia_id);
             const fecha = new Date(v.created_at || v.fecha);
@@ -2447,6 +2448,13 @@ function PublicApp({ talleres, ofrecimientos, familias, excursiones, onAddTaller
     return matchQ && matchR;
   }).sort((a,b) => a.nombre.localeCompare(b.nombre,"es"));
 
+  const seccion = menu === "confirmados" ? tab : menu;
+  const irA = (id) => {
+    if (id === "familias" || id === "participantes") { setMenu("confirmados"); setTab(id); }
+    else setMenu(id);
+  };
+  const buscar = (texto) => { setBusqueda(texto); if (texto) irA("familias"); };
+
   const NAV_ITEMS = [
     { id: "home", label: "Inicio", icon: "🏠" },
     { id: "confirmados", label: "Familias", icon: "👨‍👩‍👧" },
@@ -2459,8 +2467,8 @@ function PublicApp({ talleres, ofrecimientos, familias, excursiones, onAddTaller
 
   // Public PerfilFamilia — no conversations
   const PerfilPublico = ({ familia, onClose }) => (
-    <div className="fixed inset-0 bg-gray-50 z-[60] flex flex-col overflow-hidden">
-      <div className="bg-white border-b border-gray-100 px-4 pt-12 pb-4 flex-shrink-0">
+    <div className="fixed inset-0 bg-gray-50 z-[60] flex flex-col overflow-hidden panel-lateral">
+      <div className="bg-white border-b border-gray-100 px-4 pt-12 pb-4 flex-shrink-0 lg:px-6 lg:pt-6">
         <button onClick={onClose} className="text-sm text-violet-500 font-medium mb-3 block">← Volver</button>
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-full bg-violet-100 flex items-center justify-center text-violet-700 font-bold text-lg flex-shrink-0">{familia.nombre[0]}</div>
@@ -2516,9 +2524,10 @@ function PublicApp({ talleres, ofrecimientos, familias, excursiones, onAddTaller
         </div>
       )}
 
-      <div className="fixed inset-0 bg-gray-50 flex flex-col overflow-hidden">
+      <div className="fixed inset-0 bg-gray-50 flex flex-col lg:flex-row overflow-hidden fondo-panel">
+        <MenuLateral activo={seccion} onIr={irA} onEntrar={onLogin} />
         {/* Header */}
-        <div className="bg-white border-b border-gray-100 px-4 pt-12 pb-3 flex-shrink-0">
+        <div className="lg:hidden bg-white border-b border-gray-100 px-4 pt-12 pb-3 flex-shrink-0 lg:px-6 lg:pt-6">
           <div className="flex items-center justify-between mb-1">
             <p className="text-xs text-violet-500 font-semibold uppercase tracking-widest">Campamento Bahá'í</p>
             <button onClick={() => setShowAvatarMenu(!showAvatarMenu)}
@@ -2539,10 +2548,16 @@ function PublicApp({ talleres, ofrecimientos, familias, excursiones, onAddTaller
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-4">
+        <div className="flex-1 min-w-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4 lg:p-5 lg:space-y-5">
+          <BarraSuperior titulo={menu==="home" ? "¡Te damos la bienvenida!" : TITULOS[seccion]} subtitulo={menu==="home" ? "Campamento Urbano Comunitario del Centro Bahá'í de Estudios" : null}
+            busqueda={busqueda} onBuscar={buscar} offline={offline} />
+          {menu==="home" && (
+            <PanelInicio publico familias={familias} voluntarios={voluntarios||[]} talleres={talleres} cursos={CURSOS}
+              onIr={irA} onVerCurso={() => irA("participantes")} onEntrar={onLogin} />
+          )}
 
           {menu==="home" && (
-            <div className="space-y-4">
+            <div className="space-y-4 lg:hidden">
               <div className="bg-gradient-to-br from-violet-600 to-violet-800 rounded-2xl p-5 text-white">
                 <p className="text-sm opacity-80 mb-1">Campamento Urbano Comunitario</p>
                 <h2 className="text-xl font-bold mb-0.5">¡Bienvenidos! 👋</h2>
@@ -2585,7 +2600,7 @@ function PublicApp({ talleres, ofrecimientos, familias, excursiones, onAddTaller
                 <div className="relative">
                   <button onClick={() => setShowFiltro(!showFiltro)}
                     className={`flex items-center gap-1 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-all ${filtroRol!=="Todos"?"bg-violet-600 text-white border-violet-600":"bg-white text-gray-600 border-gray-200"}`}>
-                    🔽 {filtroRol==="Todos"?"Filtrar":filtroRol}
+                    {filtroRol==="Todos"?"Filtrar":filtroRol} ▾
                   </button>
                   {showFiltro && (
                     <div className="absolute right-0 top-12 bg-white rounded-2xl shadow-lg border border-gray-100 z-20 w-40 overflow-hidden">
@@ -2597,7 +2612,7 @@ function PublicApp({ talleres, ofrecimientos, familias, excursiones, onAddTaller
                   )}
                 </div>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2 lg:space-y-0 lg:grid lg:grid-cols-2 2xl:grid-cols-3 lg:gap-3">
                 {familiasFiltradas.map(f => (
                   <button key={f.id} onClick={() => setFamiliaPerfilTarget(f)}
                     className="w-full bg-white rounded-2xl shadow-sm border border-gray-100 px-4 py-4 flex items-center gap-3 hover:border-violet-200 transition-all active:bg-gray-50 text-left">
@@ -2647,7 +2662,7 @@ function PublicApp({ talleres, ofrecimientos, familias, excursiones, onAddTaller
         </div>
 
         {/* Bottom Nav */}
-        <div className="bg-white border-t border-gray-100 flex-shrink-0 pb-[env(safe-area-inset-bottom)] z-10">
+        <div className="lg:hidden bg-white border-t border-gray-100 flex-shrink-0 pb-[env(safe-area-inset-bottom)] z-10">
           <div className="flex max-w-lg mx-auto">
             {NAV_ITEMS.map(item=>(
               <button key={item.id} onClick={() => setMenu(item.id)}
@@ -2663,6 +2678,8 @@ function PublicApp({ talleres, ofrecimientos, familias, excursiones, onAddTaller
   );
 }
 
+
+const TITULOS = { home: "Inicio", familias: "Familias", participantes: "Participantes", voluntarios: "Voluntarios", servicios: "Talleres y servicios", actividad: "Visitas" };
 
 // ── MAIN APP ──────────────────────────────────────────────────────────────────
 
@@ -2691,6 +2708,7 @@ export default function App() {
   const [showAdmin, setShowAdmin] = useState(false);
   const [showComunicados, setShowComunicados] = useState(false);
   const [showAsistente, setShowAsistente] = useState(false);
+  const [listaPanel, setListaPanel] = useState(null); // { titulo, ids } — lista abierta desde el panel de inicio
   const [detalleTarget, setDetalleTarget] = useState(null);
   const [familiaPerfilTarget, setFamiliaPerfilTarget] = useState(null);
   const [serviciosTab, setServiciosTab] = useState("ofrecimientos");
@@ -2811,6 +2829,14 @@ export default function App() {
   if (profile && !profile.aprobado && !isAdmin) return <PendienteAprobacion email={user.email} onLogout={handleLogout} />;
 
   // LOGGED IN APP
+  const seccion = menu === "confirmados" ? tab : menu;
+  const irA = (id) => {
+    if (id === "familias" || id === "participantes") { setMenu("confirmados"); setTab(id); }
+    else setMenu(id);
+  };
+  const buscar = (texto) => { setBusqueda(texto); if (texto) irA("familias"); };
+  const irLimpio = (id) => { setBusqueda(""); setFiltroRol("Todos"); setFiltroCurso("Todos"); setFiltrosActivos([]); irA(id); };
+
   const NAV_ITEMS = [
     { id: "home", label: "Inicio", icon: "🏠" },
     { id: "confirmados", label: "Familias", icon: "👨‍👩‍👧" },
@@ -2866,6 +2892,20 @@ export default function App() {
 
   return (
     <>
+      {listaPanel && (
+        <FullScreen title={listaPanel.titulo} onBack={() => setListaPanel(null)}>
+          <div className="space-y-2.5">
+            {familias.filter(f => listaPanel.ids.includes(f.id)).map(f => (
+              <button key={f.id} onClick={() => setFamiliaPerfilTarget(f)} className="w-full bg-white rounded-2xl border border-gray-100 px-4 py-3.5 text-left hover:border-violet-300">
+                <span className="font-semibold text-gray-800">{f.nombre}</span>
+                <span className="block text-[13px] text-gray-500 mt-0.5">
+                  {normalizarHijos(f.hijos).map(h => `${h.nombre || "—"}${h.alergias ? ` (alergias: ${h.alergias})` : ""}`).join(" · ") || "Sin hijos registrados"}
+                </span>
+              </button>
+            ))}
+          </div>
+        </FullScreen>
+      )}
       {familiaPerfilTarget && (
         <PerfilFamiliaScreen
           familia={familiaPerfilTarget}
@@ -2910,9 +2950,11 @@ export default function App() {
         </div>
       )}
 
-      <div className="fixed inset-0 bg-gray-50 flex flex-col overflow-hidden">
+      <div className="fixed inset-0 bg-gray-50 flex flex-col lg:flex-row overflow-hidden fondo-panel">
+        <MenuLateral activo={seccion} onIr={irLimpio} onComunicados={() => setShowComunicados(true)} onAsistente={() => setShowAsistente(true)}
+          onAdmin={isAdmin ? () => setShowAdmin(true) : null} onSalir={handleLogout} />
         {/* Header */}
-        <div className="bg-white border-b border-gray-100 px-4 pt-12 pb-3 flex-shrink-0">
+        <div className="lg:hidden bg-white border-b border-gray-100 px-4 pt-12 pb-3 flex-shrink-0 lg:px-6 lg:pt-6">
           <div className="flex items-center justify-between mb-1">
             <p className="text-xs text-violet-500 font-semibold uppercase tracking-widest">Campamento Urbano Comunitario</p>
             <button onClick={() => setShowAvatarMenu(!showAvatarMenu)}
@@ -2934,11 +2976,19 @@ export default function App() {
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-4">
+        <div className="flex-1 min-w-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4 lg:p-5 lg:space-y-5">
+          <BarraSuperior titulo={menu==="home" ? `Hola, ${profile?.nombre || ""}` : TITULOS[seccion]} subtitulo={menu==="home" ? "Así va el campamento" : null}
+            busqueda={busqueda} onBuscar={buscar} nombre={profile?.nombre} rol={isAdmin ? "Administración" : "Organización"} offline={offline} />
+          {menu==="home" && (
+            <PanelInicio familias={familias} voluntarios={voluntarios} talleres={talleres} conversaciones={conversaciones} perfiles={allProfiles} cursos={CURSOS} esAdmin={isAdmin} semanaPorGrado={insightsPorGrado}
+              onIr={irLimpio} onVerCurso={(c) => { irLimpio("familias"); setFiltroCurso(c); }} onVerEstado={(e) => { irLimpio("familias"); setFiltrosActivos([e]); }}
+              onVerFamilia={setFamiliaPerfilTarget} onVerLista={(titulo, lista) => setListaPanel({ titulo, ids: lista.map(f => f.id) })}
+              onNuevaFamilia={() => setShowNuevaFamilia(true)} onComunicados={() => setShowComunicados(true)} onAsistente={() => setShowAsistente(true)} onAdmin={() => setShowAdmin(true)} />
+          )}
 
           {/* HOME */}
           {menu==="home" && (
-            <div className="space-y-4">
+            <div className="space-y-4 lg:hidden">
               <div className="bg-gradient-to-br from-violet-600 to-violet-800 rounded-2xl p-5 text-white">
                 <p className="text-sm opacity-80 mb-1">Campamento Urbano Comunitario</p>
                 <h2 className="text-xl font-bold mb-0.5">Hola, {profile?.nombre} 👋</h2>
@@ -3019,14 +3069,14 @@ export default function App() {
 
           {menu==="confirmados" && tab==="familias" && (
             <>
-              <button onClick={() => setShowNuevaFamilia(true)} className="w-full py-3 bg-violet-600 text-white rounded-2xl text-sm font-semibold hover:bg-violet-700">+ Nueva familia</button>
+              <button onClick={() => setShowNuevaFamilia(true)} className="w-full py-3 bg-violet-600 text-white rounded-2xl text-sm font-semibold hover:bg-violet-700 lg:w-auto lg:px-6">+ Nueva familia</button>
               <input type="text" placeholder="Buscar familia o hijo..." value={busqueda} onChange={e=>setBusqueda(e.target.value)}
-                className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-300 bg-white" />
-              <div className="flex gap-2">
+                className="lg:hidden w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-300 bg-white" />
+              <div className="flex gap-2 lg:max-w-sm">
                 <div className="relative flex-1 min-w-0">
                   <button onClick={() => setShowFiltro(!showFiltro)}
                     className={`w-full flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl text-sm font-semibold border transition-all truncate ${filtroRol!=="Todos"?"bg-violet-600 text-white border-violet-600":"bg-white text-gray-600 border-gray-200"}`}>
-                    🔽 {filtroRol==="Todos"?"Filtrar":filtroRol}
+                    {filtroRol==="Todos"?"Filtrar":filtroRol} ▾
                   </button>
                   {showFiltro && (
                     <div className="absolute right-0 top-12 bg-white rounded-2xl shadow-lg border border-gray-100 z-20 w-40 overflow-hidden">
@@ -3040,7 +3090,7 @@ export default function App() {
                 <div className="relative flex-1 min-w-0">
                   <button onClick={() => setShowFiltroCurso(!showFiltroCurso)}
                     className={`w-full flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl text-sm font-semibold border transition-all truncate ${filtroCurso!=="Todos"?"bg-violet-600 text-white border-violet-600":"bg-white text-gray-600 border-gray-200"}`}>
-                    🔽 {filtroCurso==="Todos"?"Grado":filtroCurso}
+                    {filtroCurso==="Todos"?"Grado":filtroCurso} ▾
                   </button>
                   {showFiltroCurso && (
                     <div className="absolute right-0 top-12 bg-white rounded-2xl shadow-lg border border-gray-100 z-20 w-48 overflow-hidden">
@@ -3069,7 +3119,7 @@ export default function App() {
                   );
                 })}
               </div>
-              <div className="space-y-2.5">
+              <div className="space-y-2.5 lg:space-y-0 lg:grid lg:grid-cols-2 2xl:grid-cols-3 lg:gap-3">
                 {familiasFiltradas.map(f=>(
                   <FamiliaCard key={f.id} familia={f} visitas={visitas.filter(v=>v.familia_id===f.id)}
                     tieneConversacion={!!ultimaConvPorFamilia[f.id]} respondido={haRespondido(f.id)}
@@ -3094,7 +3144,7 @@ export default function App() {
         </div>
 
         {/* Bottom Nav */}
-        <div className="bg-white border-t border-gray-100 flex-shrink-0 pb-[env(safe-area-inset-bottom)] z-10">
+        <div className="lg:hidden bg-white border-t border-gray-100 flex-shrink-0 pb-[env(safe-area-inset-bottom)] z-10">
           <div className="flex max-w-lg mx-auto">
             {NAV_ITEMS.map(item=>(
               <button key={item.id} onClick={() => setMenu(item.id)}
@@ -3260,7 +3310,7 @@ function ParticipantesView({ familias, onVerFamilia }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-2 2xl:grid-cols-3 lg:gap-3">
       {CURSOS.map(curso => {
         const count = participantesPorGrado[curso].length;
         return (
