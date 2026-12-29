@@ -1,11 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { supabase, EVENTO, pedirIA } from "./supabase.js";
+import { rangoFechas } from "./fechas.js";
+import { EventosScreen, TraerFamilias } from "./Eventos.jsx";
 import { MenuLateral, BarraSuperior, PanelInicio } from "./Escritorio.jsx";
 
-const supabase = createClient(
-  "https://uufznuiclxuevcpznwll.supabase.co",
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV1ZnpudWljbHh1ZXZjcHpud2xsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3MDA4NjIsImV4cCI6MjA5ODI3Njg2Mn0.cqi5XePwSu7q192PZ2L15hOoRqmMvbQOpO3uZ8qwHvU"
-);
 
 // ── CONSTANTS ─────────────────────────────────────────────────────────────────
 
@@ -175,7 +173,7 @@ function AuthScreen({ onAuth }) {
           <div className="w-16 h-16 bg-violet-100 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">✨</div>
           <p className="text-xs text-violet-500 font-semibold uppercase tracking-widest">Campamento Urbano Comunitario</p>
           <h1 className="text-2xl font-bold text-gray-900 mt-1">Centro Bahá'í de Estudios</h1>
-          <p className="text-sm text-gray-500 mt-1">Madrid · 6 al 31 de julio</p>
+          <p className="text-sm text-gray-500 mt-1">Centro Bahá'í de Estudios · Madrid</p>
         </div>
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
           {mode !== "recover" && (
@@ -243,6 +241,7 @@ function FamiliaForm({ familia, onSave, onCancel, onDelete }) {
   const [c2parentesco, setC2parentesco] = useState(familia?.contacto2_parentesco || "Madre");
   const [c2telefono, setC2telefono] = useState(familia?.contacto2_telefono || "");
   const [showC2, setShowC2] = useState(!!familia?.contacto2_nombre);
+  const [confirmar, setConfirmar] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -256,9 +255,7 @@ function FamiliaForm({ familia, onSave, onCancel, onDelete }) {
       contacto2_parentesco: showC2 ? c2parentesco : null,
       contacto2_telefono: showC2 ? c2telefono.trim() || null : null,
     };
-    const { data, error } = familia
-      ? await supabase.from("familias").update(payload).eq("id", familia.id).select().single()
-      : await supabase.from("familias").insert(payload).select().single();
+    const { data, error } = await supabase.rpc("guardar_familia", { p_evento: EVENTO.id, p: payload });
     if (error) setError("No se ha podido guardar.");
     else onSave(data);
     setSaving(false);
@@ -266,6 +263,11 @@ function FamiliaForm({ familia, onSave, onCancel, onDelete }) {
 
   return (
     <div className="space-y-4">
+      {confirmar && (
+        <ConfirmModal title={familia.enOtrosEventos ? `¿Quitar a ${familia.nombre} de ${EVENTO.nombre}?` : `¿Eliminar a ${familia.nombre}?`}
+          message={familia.enOtrosEventos ? "Su ficha y los demás eventos no cambian." : "Se borran su ficha y sus conversaciones. No se puede deshacer."}
+          confirmLabel={familia.enOtrosEventos ? "Quitar" : "Eliminar"} onConfirm={() => { setConfirmar(false); onDelete(familia.id); }} onCancel={() => setConfirmar(false)} />
+      )}
       <div><label className="text-xs text-gray-500 mb-1 block">Nombre *</label>
         <input value={nombre} onChange={e=>setNombre(e.target.value)} placeholder="Ej: María"
           className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-300" /></div>
@@ -338,7 +340,7 @@ function FamiliaForm({ familia, onSave, onCancel, onDelete }) {
         <button onClick={onCancel} className="px-4 py-3 rounded-xl text-sm text-gray-500">Cancelar</button>
       </div>
       {familia && onDelete && (
-        <button onClick={() => onDelete(familia.id)} className="w-full py-2.5 rounded-xl text-sm text-red-500 hover:bg-red-50 font-medium">Eliminar familia</button>
+        <button onClick={() => setConfirmar(true)} className="w-full py-2.5 rounded-xl text-sm text-red-500 hover:bg-red-50 font-medium">{familia.enOtrosEventos ? "Quitar de este evento" : "Eliminar familia"}</button>
       )}
     </div>
   );
@@ -355,7 +357,7 @@ function VisitaForm({ familiaId, currentUser, allProfiles, onSave, onCancel }) {
 
   const handleSave = async () => {
     setSaving(true);
-    const { data } = await supabase.from("visitas").insert({
+    const { data } = await supabase.from("visitas").insert({ evento_id: EVENTO.id, 
       familia_id: familiaId, fecha, unidad, seccion, visitador_id: visitadorId, completada, comentario: comentario || null,
     }).select("*, profiles(nombre)").single();
     if (data) onSave(data);
@@ -404,7 +406,7 @@ function DetalleScreen({ familia, visitas, currentUser, allProfiles, onAddVisita
 
   useEffect(() => {
     if (!loaded) {
-      supabase.from("conversaciones").select("*, profiles(nombre)").eq("familia_id", familia.id)
+      supabase.from("conversaciones").select("*, profiles(nombre)").eq("evento_id", EVENTO.id).eq("familia_id", familia.id)
         .order("created_at", { ascending: false })
         .then(({ data }) => { setConversaciones(data || []); setLoaded(true); });
     }
@@ -417,7 +419,7 @@ function DetalleScreen({ familia, visitas, currentUser, allProfiles, onAddVisita
 
   const handleSaveConv = async () => {
     if (!nuevaNota.trim()) return;
-    const { data } = await supabase.from("conversaciones").insert({
+    const { data } = await supabase.from("conversaciones").insert({ evento_id: EVENTO.id, 
       familia_id: familia.id, nota: nuevaNota.trim(), autor_id: currentUser.id,
     }).select("*, profiles(nombre)").single();
     if (data) setConversaciones(prev => [data, ...prev]);
@@ -548,7 +550,7 @@ function ConversacionesFamilia({ familiaId, currentUser, allProfiles, familiaNom
   const bottomRef = useRef(null);
 
   useEffect(() => {
-    supabase.from("conversaciones").select("*, profiles(nombre)")
+    supabase.from("conversaciones").select("*, profiles(nombre)").eq("evento_id", EVENTO.id)
       .eq("familia_id", familiaId).order("created_at", { ascending: true })
       .then(({ data }) => { setConversaciones(data || []); setLoaded(true); });
   }, [familiaId]);
@@ -623,7 +625,7 @@ function PerfilFamiliaScreen({ familia: familiaInicial, allProfiles, currentUser
   const handleSend = async () => {
     if (!nota.trim()) return;
     setSaving(true);
-    const { data } = await supabase.from("conversaciones").insert({
+    const { data } = await supabase.from("conversaciones").insert({ evento_id: EVENTO.id, 
       familia_id: familia.id, nota: nota.trim(),
       autor_id: remitente === "familia" ? null : currentUser.id,
     }).select("*, profiles(nombre)").single();
@@ -779,7 +781,7 @@ function VisitaFormInline({ familiaId, currentUser, allProfiles, onSave, onCance
   const [saving, setSaving] = useState(false);
   const handleSave = async () => {
     setSaving(true);
-    const { data } = await supabase.from("visitas").insert({
+    const { data } = await supabase.from("visitas").insert({ evento_id: EVENTO.id, 
       familia_id: familiaId, fecha: new Date().toISOString().slice(0,10),
       unidad, seccion, visitador_id: visitadorId, completada, comentario: comentario || null,
     }).select("*, profiles(nombre)").single();
@@ -819,7 +821,7 @@ function FamiliaCard({ familia, visitas, tieneConversacion, respondido, currentU
 
   useEffect(() => {
     if (expanded && totalConv === null) {
-      supabase.from("conversaciones").select("id", { count: "exact", head: true }).eq("familia_id", familia.id)
+      supabase.from("conversaciones").select("id", { count: "exact", head: true }).eq("evento_id", EVENTO.id).eq("familia_id", familia.id)
         .then(({ count }) => setTotalConv(count || 0));
     }
   }, [expanded, familia.id, totalConv]);
@@ -873,7 +875,7 @@ function VoluntarioForm({ voluntario, onSave, onCancel }) {
     const payload = { nombre: nombre.trim(), telefono: telefono.trim() || null, roles, notas: notas.trim() || null };
     const { data, error } = voluntario
       ? await supabase.from("voluntarios").update(payload).eq("id", voluntario.id).select().single()
-      : await supabase.from("voluntarios").insert(payload).select().single();
+      : await supabase.from("voluntarios").insert({ ...payload, evento_id: EVENTO.id }).select().single();
     if (error) setError("No se ha podido guardar.");
     else onSave(data);
     setSaving(false);
@@ -968,7 +970,7 @@ function OfrecimientoForm({ familiaId, familias, ofrecimiento, onSave, onCancel 
     const payload = { familia_id: familiaIdLocal || null, que: que.trim(), fecha };
     const { data, error } = ofrecimiento
       ? await supabase.from("ofrecimientos").update(payload).eq("id", ofrecimiento.id).select().single()
-      : await supabase.from("ofrecimientos").insert(payload).select().single();
+      : await supabase.from("ofrecimientos").insert({ ...payload, evento_id: EVENTO.id }).select().single();
     if (error) setError("No se ha podido guardar.");
     else onSave(data);
     setSaving(false);
@@ -1047,7 +1049,7 @@ function TallerForm({ taller, onSave, onCancel, onDelete }) {
     const payload = { quien: quien.trim(), descripcion: descripcion.trim(), fecha: porConfirmar ? null : (fecha || null), necesita: necesita.trim() || null };
     const { data, error } = taller
       ? await supabase.from("talleres").update(payload).eq("id", taller.id).select().single()
-      : await supabase.from("talleres").insert(payload).select().single();
+      : await supabase.from("talleres").insert({ ...payload, evento_id: EVENTO.id }).select().single();
     if (error) setError("No se ha podido guardar.");
     else onSave(data);
     setSaving(false);
@@ -1124,7 +1126,7 @@ function Popup({ title, onClose, children }) {
   );
 }
 
-function TalleresView({ talleres, onAdd, onEdit, onDelete }) {
+function TalleresView({ objetivo, talleres, onAdd, onEdit, onDelete }) {
   const [showForm, setShowForm] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
 
@@ -1140,10 +1142,12 @@ function TalleresView({ talleres, onAdd, onEdit, onDelete }) {
           <TallerForm taller={editTarget} onSave={(t) => { onEdit(t); setEditTarget(null); }} onCancel={() => setEditTarget(null)} onDelete={(id) => { onDelete(id); setEditTarget(null); }} />
         </Popup>
       )}
-      <div className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 flex items-center gap-3">
-        <span className="text-2xl">🎨</span>
-        <div><p className="text-sm font-semibold text-amber-800">Hacen falta {Math.max(0, 16 - talleres.length)} talleres</p><p className="text-[13px] text-amber-600">{talleres.length} de 16 registrados</p></div>
-      </div>
+      {objetivo > 0 && (
+        <div className="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 flex items-center gap-3">
+          <span className="text-2xl">🎨</span>
+          <div><p className="text-sm font-semibold text-amber-800">{talleres.length >= objetivo ? "Ya están todos los talleres" : `Hacen falta ${objetivo - talleres.length} talleres`}</p><p className="text-[13px] text-amber-600">{talleres.length} de {objetivo} registrados</p></div>
+        </div>
+      )}
       <button onClick={() => setShowForm(true)} className="w-full py-3 bg-violet-600 text-white rounded-2xl text-sm font-semibold hover:bg-violet-700 lg:w-auto lg:px-6">+ Añadir taller</button>
       {talleres.length === 0 ? <p className="text-center text-gray-400 py-12">Sin talleres</p> : (
         <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-2 2xl:grid-cols-3 lg:gap-3">{talleres.map(t => (
@@ -1429,12 +1433,12 @@ function HorarioDiaForm({ fecha, excursion, defaultHorario, onSave, onCancel }) 
       if (data) onSave(data);
     } else {
       // Find or create excursion for this date
-      const { data: existing } = await supabase.from("excursiones").select("id").eq("fecha", fecha).maybeSingle();
+      const { data: existing } = await supabase.from("excursiones").select("id").eq("evento_id", EVENTO.id).eq("fecha", fecha).maybeSingle();
       if (existing?.id) {
         const { data } = await supabase.from("excursiones").update(payload).eq("id", existing.id).select().single();
         if (data) onSave(data);
       } else {
-        const { data } = await supabase.from("excursiones").insert({ fecha, titulo: "Día", ...payload }).select().single();
+        const { data } = await supabase.from("excursiones").insert({ evento_id: EVENTO.id, fecha, titulo: "Día", ...payload }).select().single();
         if (data) onSave(data);
       }
     }
@@ -1508,12 +1512,12 @@ function ExcursionForm({ fecha, excursion, onSave, onCancel }) {
       if (data) onSave(data);
     } else {
       // Check if one exists for this date, update it instead of creating new
-      const { data: existing } = await supabase.from("excursiones").select("id").eq("fecha", fecha).single();
+      const { data: existing } = await supabase.from("excursiones").select("id").eq("evento_id", EVENTO.id).eq("fecha", fecha).single();
       if (existing?.id) {
         const { data } = await supabase.from("excursiones").update(payload).eq("id", existing.id).select().single();
         if (data) onSave(data);
       } else {
-        const { data } = await supabase.from("excursiones").insert({ fecha, ...payload }).select().single();
+        const { data } = await supabase.from("excursiones").insert({ evento_id: EVENTO.id, fecha, ...payload }).select().single();
         if (data) onSave(data);
       }
     }
@@ -1723,7 +1727,7 @@ function ExcursionesView() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.from("excursiones").select("*").order("fecha").then(({ data }) => {
+    supabase.from("excursiones").select("*").eq("evento_id", EVENTO.id).order("fecha").then(({ data }) => {
       setExcursiones(data || []);
       setLoading(false);
     });
@@ -1745,7 +1749,7 @@ function ExcursionesView() {
   );
 }
 
-function ServiciosView({ talleres, ofrecimientos, familias, onAddTaller, onEditTaller, onDeleteTaller, onAddOfrecimiento, onDeleteOfrecimiento }) {
+function ServiciosView({ objetivo, talleres, ofrecimientos, familias, onAddTaller, onEditTaller, onDeleteTaller, onAddOfrecimiento, onDeleteOfrecimiento }) {
   const [tab, setTab] = useState("ofrecimientos");
   return (
     <div className="space-y-4">
@@ -1755,7 +1759,7 @@ function ServiciosView({ talleres, ofrecimientos, familias, onAddTaller, onEditT
         ))}
       </div>
       {tab==="ofrecimientos" && <OfrecimientosView ofrecimientos={ofrecimientos} familias={familias} onAdd={onAddOfrecimiento} onDelete={onDeleteOfrecimiento} />}
-      {tab==="talleres" && <TalleresView talleres={talleres||[]} onAdd={onAddTaller} onEdit={onEditTaller} onDelete={onDeleteTaller} />}
+      {tab==="talleres" && <TalleresView objetivo={objetivo} talleres={talleres||[]} onAdd={onAddTaller} onEdit={onEditTaller} onDelete={onDeleteTaller} />}
     </div>
   );
 }
@@ -1850,7 +1854,7 @@ function ComunicadosScreen({ familias, currentUser, onUpdateIdioma, onClose }) {
     try {
       const ids = familiasFiltradas.map(f => f.id);
       const { data: notas } = await supabase.from("conversaciones")
-        .select("familia_id, nota, created_at")
+        .select("familia_id, nota, created_at").eq("evento_id", EVENTO.id)
         .in("familia_id", ids)
         .order("created_at", { ascending: false });
       const notasPorFamilia = {};
@@ -1867,11 +1871,7 @@ function ComunicadosScreen({ familias, currentUser, onUpdateIdioma, onClose }) {
 
       let resp;
       try {
-        resp = await fetch("/api/generar-comunicado", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ idea: idea.trim(), familias: payloadFamilias }),
-        });
+        resp = await pedirIA("/api/generar-comunicado", { idea: idea.trim(), familias: payloadFamilias });
       } catch {
         throw new Error("No se pudo conectar con el servidor. Comprueba tu conexión a internet e inténtalo de nuevo.");
       }
@@ -1884,7 +1884,7 @@ function ComunicadosScreen({ familias, currentUser, onUpdateIdioma, onClose }) {
       if (!resp.ok) throw new Error(data.error || "Error generando los mensajes.");
 
       const { data: comunicado, error: errC } = await supabase.from("comunicados")
-        .insert({ idea: idea.trim(), autor_id: currentUser.id }).select().single();
+        .insert({ evento_id: EVENTO.id, idea: idea.trim(), autor_id: currentUser.id }).select().single();
       if (errC) throw new Error("Los mensajes se generaron pero no se pudieron guardar. Inténtalo de nuevo.");
 
       const filas = data.mensajes.map(m => ({
@@ -1925,7 +1925,7 @@ function ComunicadosScreen({ familias, currentUser, onUpdateIdioma, onClose }) {
 
     setMensajes(prev => prev.map(m => m.familiaId === familiaId ? { ...m, enviado: true } : m));
 
-    await supabase.from("conversaciones").insert({
+    await supabase.from("conversaciones").insert({ evento_id: EVENTO.id, 
       familia_id: familiaId,
       nota: `📣 Comunicado enviado por WhatsApp:\n${mensajeTexto}`,
       autor_id: currentUser.id,
@@ -2077,7 +2077,7 @@ function AsistenteIA({ familias, voluntarios, talleres, ofrecimientos, onClose }
     setEnviando(true);
     try {
       const { data: notas } = await supabase.from("conversaciones")
-        .select("familia_id, nota, autor_id, created_at").order("created_at", { ascending: true });
+        .select("familia_id, nota, autor_id, created_at").eq("evento_id", EVENTO.id).order("created_at", { ascending: true });
       const notasPorFamilia = {};
       (notas || []).forEach(n => {
         if (!notasPorFamilia[n.familia_id]) notasPorFamilia[n.familia_id] = [];
@@ -2092,18 +2092,14 @@ function AsistenteIA({ familias, voluntarios, talleres, ofrecimientos, onClose }
         que: o.que, fecha: o.fecha, familiaNombre: familias.find(f => f.id === o.familia_id)?.nombre,
       }));
 
-      const resp = await fetch("/api/preguntar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const resp = await pedirIA("/api/preguntar", {
           pregunta: texto,
           historial,
           familias: payloadFamilias,
           voluntarios: (voluntarios || []).map(v => ({ nombre: v.nombre, telefono: v.telefono, roles: v.roles, notas: v.notas })),
           talleres: (talleres || []).map(t => ({ quien: t.quien, descripcion: t.descripcion, fecha: t.fecha, necesita: t.necesita })),
           ofrecimientos: payloadOfrecimientos,
-        }),
-      });
+        });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || "No se pudo obtener respuesta.");
       setMensajes(prev => [...prev, { role: "assistant", content: data.respuesta }]);
@@ -2267,12 +2263,12 @@ function NuevoRegistroScreen({ familias, allProfiles, currentUser, onSave, onCan
     setSaving(true);
     if (tipo === "conversacion") {
       if (!nota.trim()) { setError("Escribe algo"); setSaving(false); return; }
-      const { data } = await supabase.from("conversaciones").insert({
+      const { data } = await supabase.from("conversaciones").insert({ evento_id: EVENTO.id, 
         familia_id: familiaId, nota: nota.trim(), autor_id: currentUser.id,
       }).select("*, profiles(nombre)").single();
       if (data) onSave({ ...data, tipo: "conversacion", _sort: data.created_at });
     } else {
-      const { data } = await supabase.from("visitas").insert({
+      const { data } = await supabase.from("visitas").insert({ evento_id: EVENTO.id, 
         familia_id: familiaId, fecha: new Date().toISOString().slice(0,10),
         unidad, seccion, visitador_id: visitadorId, completada, comentario: comentario || null,
       }).select("*, profiles(nombre)").single();
@@ -2436,253 +2432,20 @@ function ActividadView({ familias, allProfiles, currentUser, visitas, onAddVisit
 }
 
 
-function PublicApp({ talleres, ofrecimientos, familias, excursiones, onAddTaller, onAddOfrecimiento, onDeleteOfrecimiento, offline, onLogin, voluntarios, visitas, allProfiles }) {
-  const [menu, setMenu] = useState("home");
-  const [tab, setTab] = useState("familias");
-  const [busqueda, setBusqueda] = useState("");
-  const [filtroRol, setFiltroRol] = useState("Todos");
-  const [showFiltro, setShowFiltro] = useState(false);
-  const [showAvatarMenu, setShowAvatarMenu] = useState(false);
-  const [familiaPerfilTarget, setFamiliaPerfilTarget] = useState(null);
-
-  const roles = ["Todos", "Madre", "Padre", "Abuela", "Abuelo", "Voluntario"];
-  const familiasFiltradas = familias.filter(f => {
-    const q = busqueda.toLowerCase();
-    const matchQ = !q || f.nombre.toLowerCase().includes(q) || f.hijos?.some(h => (typeof h==="string"?h:h.nombre)?.toLowerCase().includes(q));
-    const matchR = filtroRol==="Todos" || f.grado===filtroRol;
-    return matchQ && matchR;
-  }).sort((a,b) => a.nombre.localeCompare(b.nombre,"es"));
-
-  const seccion = menu === "confirmados" ? tab : menu;
-  const irA = (id) => {
-    if (id === "familias" || id === "participantes") { setMenu("confirmados"); setTab(id); }
-    else setMenu(id);
-  };
-  const buscar = (texto) => { setBusqueda(texto); if (texto) irA("familias"); };
-
-  const NAV_ITEMS = [
-    { id: "home", label: "Inicio", icon: "🏠" },
-    { id: "confirmados", label: "Familias", icon: "👨‍👩‍👧" },
-    { id: "voluntarios", label: "Voluntarios", icon: "🙌" },
-    { id: "servicios", label: "Servicios", icon: "🎨" },
-    { id: "actividad", label: "Visitas", icon: "📖" },
-  ];
-
-  const headerTitle = menu==="home"?"Inicio":menu==="actividad"?"Visitas":menu==="voluntarios"?"Voluntarios":menu==="servicios"?"Servicios":"Familias";
-
-  // Public PerfilFamilia — no conversations
-  const PerfilPublico = ({ familia, onClose }) => (
-    <div className="fixed inset-0 bg-gray-50 z-[60] flex flex-col overflow-hidden panel-lateral">
-      <div className="bg-white border-b border-gray-100 px-4 pt-12 pb-4 flex-shrink-0 lg:px-6 lg:pt-6">
-        <button onClick={onClose} className="text-sm text-violet-500 font-medium mb-3 block">← Volver</button>
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-full bg-violet-100 flex items-center justify-center text-violet-700 font-bold text-lg flex-shrink-0">{familia.nombre[0]}</div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap"><span className="font-bold text-gray-900 text-lg">{familia.nombre}</span><Badge text={familia.grado} /></div>
-            {familia.servicio && <p className="text-xs text-gray-500 mt-0.5">{familia.servicio}</p>}
-          </div>
-        </div>
-      </div>
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
-        {(familia.hijos||[]).length > 0 && (
-          <div className="space-y-2">
-            <p className="text-[13px] font-semibold text-gray-400 uppercase tracking-wide">Hijos</p>
-            {(familia.hijos||[]).map((h,i) => {
-              const hijo = typeof h==="string" ? {nombre:h,edad:"",curso:"Huevito"} : h;
-              return (
-                <div key={i} className="bg-white rounded-2xl border border-gray-100 shadow-sm px-4 py-3.5 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-violet-100 flex items-center justify-center text-violet-700 font-bold flex-shrink-0 text-sm">{(hijo.nombre||"?")[0]}</div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap"><span className="font-semibold text-gray-800">{hijo.nombre||"—"}</span><Badge text={hijo.curso} /></div>
-                    {hijo.edad && <p className="text-[13px] text-gray-500 mt-0.5">{hijo.edad} años</p>}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        {/* Visitas: solo resumen, sin desglose */}
-        {visitas.filter(v=>v.familia_id===familia.id).length > 0 && (
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-            <p className="text-[13px] font-semibold text-gray-400 uppercase tracking-wide mb-2">Visitas Ruhi</p>
-            <p className="text-sm text-gray-700 font-medium">{visitas.filter(v=>v.familia_id===familia.id).length} visita{visitas.filter(v=>v.familia_id===familia.id).length!==1?"s":""} registradas</p>
-          </div>
-        )}
-      </div>
+function PortadaPublica({ evento, offline, onLogin }) {
+  return (
+    <div className="fixed inset-0 bg-gray-50 fondo-panel flex items-center justify-center px-4 overflow-y-auto">
+      <main className="w-full max-w-md bg-white rounded-[28px] p-7 lg:p-9">
+        <p className="text-[15px] text-gray-500">Centro Bahá'í de Estudios · Madrid</p>
+        <h1 className="titulo-ancho text-[34px] leading-[1.05] font-bold text-tinta mt-2">{evento?.nombre || "Campamento Urbano"}</h1>
+        {evento && <p className="text-[16px] text-gray-600 mt-3">{rangoFechas(evento)}{evento.horario ? <><br />{evento.horario}</> : null}</p>}
+        {offline && <p className="text-sm text-amber-700 mt-3">Sin conexión.</p>}
+        <a href="/inscripcion" className="mt-8 block text-center bg-violet-600 hover:bg-violet-700 text-white rounded-2xl py-4 text-[16px] font-semibold">Soy de una familia</a>
+        <button onClick={onLogin} className="mt-3 w-full bg-tinta hover:bg-black text-white rounded-2xl py-4 text-[16px] font-semibold">Entrar como organizador</button>
+      </main>
     </div>
   );
-
-  return (
-    <>
-      {familiaPerfilTarget && (
-        <PerfilPublico familia={familiaPerfilTarget} onClose={() => setFamiliaPerfilTarget(null)} />
-      )}
-      {showAvatarMenu && (
-        <div className="fixed inset-0 z-50" onClick={() => setShowAvatarMenu(false)}>
-          <div className="absolute top-16 right-4 bg-white rounded-2xl shadow-xl border border-gray-100 w-56 overflow-hidden" onClick={e=>e.stopPropagation()}>
-            <div className="px-4 py-3 border-b border-gray-50"><p className="text-[13px] text-gray-500">Campamento Bahá'í Madrid</p></div>
-            <button onClick={() => { setShowAvatarMenu(false); onLogin(); }} className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-violet-50 text-left">
-              <span className="text-lg">🔑</span>
-              <div><p className="text-sm font-semibold text-gray-800">Iniciar sesión</p><p className="text-[13px] text-gray-500">Acceso para organizadores</p></div>
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="fixed inset-0 bg-gray-50 flex flex-col lg:flex-row overflow-hidden fondo-panel">
-        <MenuLateral activo={seccion} onIr={irA} onEntrar={onLogin} />
-        {/* Header */}
-        <div className="lg:hidden bg-white border-b border-gray-100 px-4 pt-12 pb-3 flex-shrink-0 lg:px-6 lg:pt-6">
-          <div className="flex items-center justify-between mb-1">
-            <p className="text-xs text-violet-500 font-semibold uppercase tracking-widest">Campamento Bahá'í</p>
-            <button onClick={() => setShowAvatarMenu(!showAvatarMenu)}
-              className="w-9 h-9 flex items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:bg-violet-100 hover:text-violet-700 transition-colors">
-              <span className="text-lg">👤</span>
-            </button>
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900">{headerTitle}</h1>
-          {menu==="confirmados" && (
-            <div className="flex gap-1 mt-3 bg-gray-100 rounded-xl p-1">
-              {[{id:"familias",label:"Familias"},{id:"participantes",label:"Participantes"}].map(t=>(
-                <button key={t.id} onClick={()=>setTab(t.id)}
-                  className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all ${tab===t.id?"bg-white text-violet-700 shadow-sm":"text-gray-500"}`}>{t.label}</button>
-              ))}
-            </div>
-          )}
-          {offline && <div className="mt-2 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 flex items-center gap-2"><span className="text-sm">📶</span><p className="text-xs text-amber-700 font-medium">Sin conexión</p></div>}
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 min-w-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4 lg:p-5 lg:space-y-5">
-          <BarraSuperior titulo={menu==="home" ? "¡Te damos la bienvenida!" : TITULOS[seccion]} subtitulo={menu==="home" ? "Campamento Urbano Comunitario del Centro Bahá'í de Estudios" : null}
-            busqueda={busqueda} onBuscar={buscar} offline={offline} />
-          {menu==="home" && (
-            <PanelInicio publico familias={familias} voluntarios={voluntarios||[]} talleres={talleres} cursos={CURSOS}
-              onIr={irA} onVerCurso={() => irA("participantes")} onEntrar={onLogin} />
-          )}
-
-          {menu==="home" && (
-            <div className="space-y-4 lg:hidden">
-              <div className="bg-gradient-to-br from-violet-600 to-violet-800 rounded-2xl p-5 text-white">
-                <p className="text-sm opacity-80 mb-1">Campamento Urbano Comunitario</p>
-                <h2 className="text-xl font-bold mb-0.5">¡Bienvenidos! 👋</h2>
-                <p className="text-sm opacity-70">6 – 31 julio · Centro Bahá'í de Estudios · Madrid</p>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                {[
-                  {label:"Familias",value:familias.length,icon:"👨‍👩‍👧",m:"confirmados",t:"familias"},
-                  {label:"Voluntarios",value:voluntarios?.length||0,icon:"🙌",m:"voluntarios"},
-                  {label:"Participantes",value:familias.reduce((acc,f)=>acc+(f.hijos?.length||0),0),icon:"🧒",m:"confirmados",t:"participantes"},
-                ].map(s=>(
-                  <button key={s.label} onClick={() => { setMenu(s.m); if (s.t) setTab(s.t); }}
-                    className="bg-white rounded-2xl p-3 text-center shadow-sm border border-gray-100 hover:border-violet-200 transition-all active:scale-95">
-                    <p className="text-xl mb-1">{s.icon}</p>
-                    <p className="text-lg font-bold text-violet-600">{s.value}</p>
-                    <p className="text-xs text-gray-500">{s.label}</p>
-                  </button>
-                ))}
-              </div>
-              <button onClick={onLogin} className="w-full bg-white rounded-2xl shadow-sm border border-gray-100 p-4 flex items-center gap-3 text-left hover:border-violet-200 transition-all active:scale-95">
-                <span className="text-2xl">🔒</span>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-800">Resumen de conversaciones</p>
-                  <p className="text-[13px] text-gray-500">Inicia sesión para ver cuántas familias han respondido</p>
-                </div>
-                <span className="ml-auto text-gray-400 text-sm">›</span>
-              </button>
-            </div>
-          )}
-
-          {menu==="confirmados" && tab==="participantes" && (
-            <ParticipantesView familias={familias} onVerFamilia={(f) => setFamiliaPerfilTarget(f)} />
-          )}
-
-          {menu==="confirmados" && tab==="familias" && (
-            <>
-              <div className="flex gap-2">
-                <input type="text" placeholder="Buscar familia o hijo..." value={busqueda} onChange={e=>setBusqueda(e.target.value)}
-                  className="flex-1 border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-300 bg-white" />
-                <div className="relative">
-                  <button onClick={() => setShowFiltro(!showFiltro)}
-                    className={`flex items-center gap-1 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-all ${filtroRol!=="Todos"?"bg-violet-600 text-white border-violet-600":"bg-white text-gray-600 border-gray-200"}`}>
-                    {filtroRol==="Todos"?"Filtrar":filtroRol} ▾
-                  </button>
-                  {showFiltro && (
-                    <div className="absolute right-0 top-12 bg-white rounded-2xl shadow-lg border border-gray-100 z-20 w-40 overflow-hidden">
-                      {roles.map(r=>(
-                        <button key={r} onClick={() => { setFiltroRol(r); setShowFiltro(false); }}
-                          className={`w-full text-left px-4 py-3 text-sm ${filtroRol===r?"bg-violet-50 text-violet-700 font-semibold":"text-gray-600 hover:bg-gray-50"}`}>{r}</button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-              <div className="space-y-2 lg:space-y-0 lg:grid lg:grid-cols-2 2xl:grid-cols-3 lg:gap-3">
-                {familiasFiltradas.map(f => (
-                  <button key={f.id} onClick={() => setFamiliaPerfilTarget(f)}
-                    className="w-full bg-white rounded-2xl shadow-sm border border-gray-100 px-4 py-4 flex items-center gap-3 hover:border-violet-200 transition-all active:bg-gray-50 text-left">
-                    <div className="w-10 h-10 rounded-full bg-violet-100 flex items-center justify-center text-violet-700 font-bold flex-shrink-0">{f.nombre[0]}</div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap mb-0.5"><span className="font-semibold text-gray-800">{f.nombre}</span><Badge text={f.grado} /></div>
-                      {f.hijos?.length > 0 && <p className="text-xs text-gray-500 truncate">{f.hijos.map(h=>typeof h==="string"?h:h.nombre).join(" · ")}</p>}
-                    </div>
-                    <span className="text-gray-500">›</span>
-                  </button>
-                ))}
-                {familiasFiltradas.length===0 && <p className="text-center text-gray-400 py-8">Sin resultados</p>}
-              </div>
-            </>
-          )}
-
-          {menu==="voluntarios" && (
-            <VoluntariosView voluntarios={voluntarios||[]} isAdmin={false} onAdd={()=>{}} onEdit={()=>{}} />
-          )}
-
-          {menu==="servicios" && (
-            <ServiciosView talleres={talleres} ofrecimientos={ofrecimientos} familias={familias}
-              onAddTaller={onAddTaller} onEditTaller={()=>{}} onDeleteTaller={()=>{}}
-              onAddOfrecimiento={onAddOfrecimiento} onDeleteOfrecimiento={onDeleteOfrecimiento} />
-          )}
-
-          {menu==="actividad" && (
-            <div className="space-y-2.5">
-              {[...visitas].sort((a,b)=>(b.created_at||b.fecha||"").localeCompare(a.created_at||a.fecha||"")).map(v => {
-                const familia = familias.find(f=>f.id===v.familia_id);
-                return (
-                  <div key={v.id} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold flex-shrink-0">{(familia?.nombre||"?")[0]}</div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-gray-800">{familia?.nombre||"—"}</p>
-                        <p className="text-xs text-gray-500">U{v.unidad} · {v.completada?"✓ Completada":"En progreso"}</p>
-                      </div>
-                      <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-medium">📖</span>
-                    </div>
-                  </div>
-                );
-              })}
-              {visitas.length===0 && <div className="text-center py-16"><p className="text-4xl mb-3">📖</p><p className="text-gray-400 text-sm">Sin visitas aún</p></div>}
-            </div>
-          )}
-        </div>
-
-        {/* Bottom Nav */}
-        <div className="lg:hidden bg-white border-t border-gray-100 flex-shrink-0 pb-[env(safe-area-inset-bottom)] z-10">
-          <div className="flex max-w-lg mx-auto">
-            {NAV_ITEMS.map(item=>(
-              <button key={item.id} onClick={() => setMenu(item.id)}
-                className={`flex-1 flex flex-col items-center gap-0.5 py-3 transition-colors ${(menu===item.id||(item.id==="confirmados"&&menu==="participantes"))?"text-violet-600":"text-gray-400"}`}>
-                <span className="text-xl">{item.icon}</span>
-                <span className="text-[13px] font-semibold">{item.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    </>
-  );
 }
-
 
 function useEsEscritorio() {
   const consulta = "(min-width: 1024px)";
@@ -2704,7 +2467,18 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [allProfiles, setAllProfiles] = useState([]);
-  const [familias, setFamilias] = useState([]);
+  const [eventos, setEventos] = useState([]);
+  const [eventoId, setEventoId] = useState(null);
+  const [showEventos, setShowEventos] = useState(false);
+  const [showTraer, setShowTraer] = useState(false);
+  const [cambiando, setCambiando] = useState(false);
+  const [fichas, setFichas] = useState([]); // familias, compartidas entre eventos
+  const [participaciones, setParticipaciones] = useState([]); // evento_familias
+  // Familias del evento abierto: su ficha, con los hijos y la colaboración de este evento
+  const familias = fichas.flatMap(f => {
+    const p = participaciones.find(x => x.familia_id === f.id && x.evento_id === eventoId);
+    return p ? [{ ...f, hijos: p.hijos, servicio: p.servicio, enOtrosEventos: participaciones.some(x => x.familia_id === f.id && x.evento_id !== eventoId) }] : [];
+  });
   const [conversaciones, setConversaciones] = useState([]);
   const [visitas, setVisitas] = useState([]);
   const [voluntarios, setVoluntarios] = useState([]);
@@ -2741,55 +2515,79 @@ export default function App() {
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, []);
 
-  const loadPublicData = async () => {
-    try {
-      const [{ data: talls }, { data: ofrecs }, { data: fams }, { data: excurs }, { data: vols }, { data: vis }] = await Promise.all([
-        supabase.from("talleres").select("*").order("created_at", { ascending: false }),
-        supabase.from("ofrecimientos").select("*").order("fecha", { ascending: true }),
-        supabase.from("familias").select("*").order("nombre", { ascending: true }),
-        supabase.from("excursiones").select("*").order("fecha"),
-        supabase.from("voluntarios").select("*").order("created_at", { ascending: true }),
-        supabase.from("visitas").select("*, profiles(nombre)"),
-      ]);
-      setTalleres(talls || []);
-      setOfrecimientos(ofrecs || []);
-      setFamilias(fams || []);
-      setExcursiones(excurs || []);
-      setVoluntarios(vols || []);
-      setVisitas(vis || []);
-    } catch(e) { console.error(e); }
-    setLoading(false);
+  const eventoActual = eventos.find(e => e.id === eventoId) || null;
+
+  const abrirEvento = (e) => {
+    EVENTO.id = e.id; EVENTO.nombre = e.nombre;
+    setEventoId(e.id);
+    document.title = e.nombre;
+  };
+
+  const cargarEventos = async () => {
+    const { data } = await supabase.from("eventos").select("*").order("fecha_inicio", { ascending: false, nullsFirst: true });
+    const lista = data || [];
+    setEventos(lista);
+    const guardado = localStorage.getItem("evento");
+    const e = lista.find(x => x.id === guardado) || lista.find(x => x.principal) || lista[0];
+    if (e) abrirEvento(e);
+    return e;
+  };
+
+  const cargarDatos = async () => {
+    const id = EVENTO.id;
+    const [fichas, partes, vis, vols, talls, ofrecs, convs] = await Promise.all([
+      supabase.from("familias").select("*").order("nombre", { ascending: true }),
+      supabase.from("evento_familias").select("*"),
+      supabase.from("visitas").select("*, profiles(nombre)").eq("evento_id", id),
+      supabase.from("voluntarios").select("*").eq("evento_id", id).order("created_at", { ascending: true }),
+      supabase.from("talleres").select("*").eq("evento_id", id).order("created_at", { ascending: false }),
+      supabase.from("ofrecimientos").select("*").eq("evento_id", id).order("fecha", { ascending: true }),
+      supabase.from("conversaciones").select("familia_id, autor_id, created_at").eq("evento_id", id).order("created_at", { ascending: true }),
+    ]);
+    if (id !== EVENTO.id) return; // se cambió de evento mientras cargaba
+    setFichas(fichas.data || []); setParticipaciones(partes.data || []);
+    setVisitas(vis.data || []); setVoluntarios(vols.data || []); setTalleres(talls.data || []);
+    setOfrecimientos(ofrecs.data || []); setConversaciones(convs.data || []);
+  };
+
+  const cambiarEvento = async (e) => {
+    localStorage.setItem("evento", e.id);
+    setCambiando(true); setShowEventos(false); setFamiliaPerfilTarget(null); setListaPanel(null);
+    setBusqueda(""); setFiltroRol("Todos"); setFiltroCurso("Todos");
+    setVisitas([]); setVoluntarios([]); setTalleres([]); setOfrecimientos([]); setConversaciones([]);
+    abrirEvento(e);
+    try { await cargarDatos(); } catch (err) { console.error(err); }
+    setCambiando(false);
   };
 
   const initUser = async (u) => {
     setUser(u);
     try {
-      const [{ data: prof }, { data: profs }, { data: fams }, { data: vis }, { data: vols }, { data: talls }, { data: ofrecs }, { data: convs }] = await Promise.all([
+      const [{ data: prof }, { data: profs }] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", u.id).single(),
         supabase.from("profiles").select("*"),
-        supabase.from("familias").select("*").order("nombre", { ascending: true }),
-        supabase.from("visitas").select("*, profiles(nombre)"),
-        supabase.from("voluntarios").select("*").order("created_at", { ascending: true }),
-        supabase.from("talleres").select("*").order("created_at", { ascending: false }),
-        supabase.from("ofrecimientos").select("*").order("fecha", { ascending: true }),
-        supabase.from("conversaciones").select("familia_id, autor_id, created_at").order("created_at", { ascending: true }),
+        cargarEventos(),
       ]);
-      setProfile(prof); setAllProfiles(profs || []); setFamilias(fams || []);
-      setVisitas(vis || []); setVoluntarios(vols || []); setTalleres(talls || []); setOfrecimientos(ofrecs || []);
-      setConversaciones(convs || []);
+      setProfile(prof); setAllProfiles(profs || []);
+      if (EVENTO.id) await cargarDatos();
     } catch(e) { console.error(e); }
+    setLoading(false);
+  };
+
+  const cargarPortada = async () => {
+    try { await cargarEventos(); } catch(e) { console.error(e); }
     setLoading(false);
   };
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) initUser(session.user);
-      else loadPublicData();
+      else cargarPortada();
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
       if (_e === "PASSWORD_RECOVERY") { setShowResetPassword(true); return; }
       if (session?.user) initUser(session.user);
-      else { setUser(null); setProfile(null); loadPublicData(); }
+      else { setUser(null); setProfile(null); cargarPortada(); }
     });
     return () => subscription.unsubscribe();
   }, []);
@@ -2799,12 +2597,33 @@ export default function App() {
   // Handlers
   const handleAddVisita = (v) => setVisitas(prev => [...prev, v]);
   const handleDeleteVisita = async (id) => { await supabase.from("visitas").delete().eq("id", id); setVisitas(prev => prev.filter(v=>v.id!==id)); };
-  const handleAddFamilia = (f) => { setFamilias(prev => [f, ...prev]); setShowNuevaFamilia(false); };
-  const handleEditFamilia = (f) => setFamilias(prev => prev.map(x=>x.id===f.id?f:x));
-  const handleDeleteFamilia = async (id) => { await supabase.from("familias").delete().eq("id", id); setFamilias(prev => prev.filter(f=>f.id!==id)); };
+  const guardarEnLista = (f) => {
+    // La ficha conserva sus propios hijos: solo hace falta releerla al traerla a otro evento
+    setFichas(prev => prev.some(x => x.id === f.id) ? prev.map(x => x.id === f.id ? { ...x, ...f, hijos: x.hijos } : x) : [f, ...prev]);
+    setParticipaciones(prev => {
+      const otras = prev.filter(x => !(x.familia_id === f.id && x.evento_id === EVENTO.id));
+      return [...otras, { evento_id: EVENTO.id, familia_id: f.id, hijos: f.hijos || [], servicio: f.servicio }];
+    });
+  };
+  const handleAddFamilia = (f) => { guardarEnLista(f); setShowNuevaFamilia(false); };
+  const handleEditFamilia = guardarEnLista;
+  const handleDeleteFamilia = async (id) => {
+    const enOtros = participaciones.some(x => x.familia_id === id && x.evento_id !== EVENTO.id);
+    const { error } = enOtros
+      ? await supabase.from("evento_familias").delete().eq("familia_id", id).eq("evento_id", EVENTO.id)
+      : await supabase.from("familias").delete().eq("id", id);
+    if (error) return;
+    setParticipaciones(prev => prev.filter(x => !(x.familia_id === id && x.evento_id === EVENTO.id)));
+    if (!enOtros) setFichas(prev => prev.filter(f => f.id !== id));
+  };
   const handleUpdateIdiomaFamilia = async (id, idioma) => {
-    setFamilias(prev => prev.map(f => f.id === id ? { ...f, idioma } : f));
+    setFichas(prev => prev.map(f => f.id === id ? { ...f, idioma } : f));
     await supabase.from("familias").update({ idioma }).eq("id", id);
+  };
+  const abrirTraer = async () => {
+    const { data } = await supabase.from("familias").select("*").order("nombre", { ascending: true });
+    if (data) setFichas(data);
+    setShowTraer(true);
   };
   const handleAddVoluntario = (v) => setVoluntarios(prev => [...prev, v]);
   const handleEditVoluntario = (v) => setVoluntarios(prev => prev.map(x=>x.id===v.id?v:x));
@@ -2833,12 +2652,7 @@ export default function App() {
       </FullScreen>
     );
     return (
-      <PublicApp
-        talleres={talleres} ofrecimientos={ofrecimientos} familias={familias} excursiones={excursiones}
-        voluntarios={voluntarios} visitas={visitas} allProfiles={allProfiles}
-        onAddTaller={handleAddTaller} onAddOfrecimiento={handleAddOfrecimiento} onDeleteOfrecimiento={handleDeleteOfrecimiento}
-        offline={offline} onLogin={() => setShowLogin(true)}
-      />
+      <PortadaPublica evento={eventos.find(e => e.principal) || null} offline={offline} onLogin={() => setShowLogin(true)} />
     );
   }
 
@@ -2904,6 +2718,23 @@ export default function App() {
 
   return (
     <>
+      {showEventos && (
+        <FullScreen title="Eventos" onBack={() => setShowEventos(false)}>
+          <EventosScreen eventos={eventos} esAdmin={isAdmin} onElegir={(id) => cambiarEvento(eventos.find(e => e.id === id))}
+            onGuardado={(e, esNuevo, faltanFamilias) => {
+              setEventos(prev => [e, ...prev.filter(x => x.id !== e.id)].map(x => e.principal && x.id !== e.id ? { ...x, principal: false } : x)
+                .sort((a, b) => (b.fecha_inicio || "9999").localeCompare(a.fecha_inicio || "9999")));
+              if (esNuevo) { cambiarEvento(e).then(() => { if (faltanFamilias) abrirTraer(); }); setMenu("home"); }
+              else if (e.id === EVENTO.id) abrirEvento(e);
+            }} />
+        </FullScreen>
+      )}
+      {showTraer && (
+        <FullScreen title="Traer familias de otros eventos" onBack={() => setShowTraer(false)}>
+          <TraerFamilias fichas={fichas} participaciones={participaciones} eventos={eventos}
+            onTraidas={(filas) => { setParticipaciones(prev => [...prev, ...filas]); setShowTraer(false); }} />
+        </FullScreen>
+      )}
       {listaPanel && (
         <FullScreen title={listaPanel.titulo} onBack={() => setListaPanel(null)}>
           <div className="space-y-2.5">
@@ -2956,12 +2787,12 @@ export default function App() {
       )}
 
       <div className="fixed inset-0 bg-gray-50 flex flex-col lg:flex-row overflow-hidden fondo-panel">
-        <MenuLateral activo={seccion} onIr={irLimpio} onComunicados={() => setShowComunicados(true)} onAsistente={() => setShowAsistente(true)}
+        <MenuLateral evento={eventoActual} onEventos={() => setShowEventos(true)} activo={seccion} onIr={irLimpio} onComunicados={() => setShowComunicados(true)} onAsistente={() => setShowAsistente(true)}
           onAdmin={isAdmin ? () => setShowAdmin(true) : null} onSalir={handleLogout} />
         {/* Header */}
         <div className="lg:hidden bg-white border-b border-gray-100 px-4 pt-12 pb-3 flex-shrink-0 lg:px-6 lg:pt-6">
           <div className="flex items-center justify-between mb-1">
-            <p className="text-xs text-violet-500 font-semibold uppercase tracking-widest">Campamento Urbano Comunitario</p>
+            <button onClick={() => setShowEventos(true)} className="text-sm text-violet-600 font-semibold py-1 text-left">{eventoActual?.nombre || "Eventos"} ▾</button>
             <button onClick={() => setShowAvatarMenu(!showAvatarMenu)}
               className="w-9 h-9 flex items-center justify-center rounded-full bg-violet-100 text-violet-700 font-bold text-sm hover:bg-violet-200 transition-colors">
               {profile?.nombre?.[0]?.toUpperCase()||"?"}
@@ -2982,22 +2813,23 @@ export default function App() {
 
         {/* Content */}
         <div className={`flex-1 min-w-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4 lg:p-5 lg:space-y-5 ${chatIntegrado ? "lg:flex lg:flex-col lg:overflow-hidden" : ""}`}>
-          <BarraSuperior titulo={menu==="home" ? `Hola, ${profile?.nombre || ""}` : TITULOS[seccion]} subtitulo={menu==="home" ? "Así va el campamento" : null}
+          <BarraSuperior titulo={menu==="home" ? `Hola, ${profile?.nombre || ""}` : TITULOS[seccion]} subtitulo={eventoActual ? `${eventoActual.nombre} · ${rangoFechas(eventoActual)}` : null}
             busqueda={busqueda} onBuscar={buscar} nombre={profile?.nombre} rol={isAdmin ? "Administración" : "Organización"} offline={offline} />
           {menu==="home" && (
-            <PanelInicio familias={familias} voluntarios={voluntarios} talleres={talleres} conversaciones={conversaciones} perfiles={allProfiles} cursos={CURSOS} esAdmin={isAdmin} semanaPorGrado={insightsPorGrado}
+            <PanelInicio evento={eventoActual} onTraerFamilias={fichas.length > familias.length ? abrirTraer : null} familias={familias} voluntarios={voluntarios} talleres={talleres} conversaciones={conversaciones} perfiles={allProfiles} cursos={CURSOS} esAdmin={isAdmin} semanaPorGrado={insightsPorGrado}
               onIr={irLimpio} onVerCurso={(c) => { irLimpio("familias"); setFiltroCurso(c); }}
               onVerFamilia={setFamiliaPerfilTarget} onVerLista={(titulo, lista) => setListaPanel({ titulo, ids: lista.map(f => f.id) })}
               onNuevaFamilia={() => setShowNuevaFamilia(true)} onComunicados={() => setShowComunicados(true)} onAsistente={() => setShowAsistente(true)} onAdmin={() => setShowAdmin(true)} />
           )}
 
+          {cambiando && <p role="status" className="text-sm text-gray-500">Abriendo {eventoActual?.nombre}...</p>}
           {/* HOME */}
           {menu==="home" && (
             <div className="space-y-4 lg:hidden">
               <div className="bg-gradient-to-br from-violet-600 to-violet-800 rounded-2xl p-5 text-white">
-                <p className="text-sm opacity-80 mb-1">Campamento Urbano Comunitario</p>
+                <p className="text-sm opacity-80 mb-1">{eventoActual?.nombre}</p>
                 <h2 className="text-xl font-bold mb-0.5">Hola, {profile?.nombre} 👋</h2>
-                <p className="text-sm opacity-70">6 – 31 julio · Madrid</p>
+                <p className="text-sm opacity-70">{rangoFechas(eventoActual)}</p>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 {[
@@ -3076,6 +2908,7 @@ export default function App() {
             <>
               <div className="flex gap-2">
                 <button onClick={() => setShowNuevaFamilia(true)} className="flex-shrink-0 px-4 lg:px-6 py-3 bg-violet-600 text-white rounded-xl text-sm font-semibold hover:bg-violet-700">+ Nueva familia</button>
+                {fichas.length > familias.length && <button onClick={abrirTraer} className="hidden lg:block flex-shrink-0 px-5 bg-white border border-gray-200 text-violet-600 rounded-xl text-sm font-semibold hover:bg-violet-50">Traer familias</button>}
                 <div className="relative flex-1 min-w-0 lg:flex-none lg:w-40">
                   <button onClick={() => setShowFiltro(!showFiltro)}
                     className={`w-full flex items-center justify-center gap-1 px-3 h-full rounded-xl text-sm font-semibold border transition-all truncate ${filtroRol!=="Todos"?"bg-violet-600 text-white border-violet-600":"bg-white text-gray-600 border-gray-200"}`}>
@@ -3121,10 +2954,15 @@ export default function App() {
                     onEdit={handleEditFamilia} onDelete={handleDeleteFamilia} isAdmin={isAdmin}
                     onAddOfrecimiento={handleAddOfrecimiento} onVerDetalle={setFamiliaPerfilTarget} activa={familiaAbierta?.id===f.id} />
                 ))}
-                {familiasFiltradas.length===0 && <p className="text-center text-gray-400 py-8">Sin resultados</p>}
+                {familiasFiltradas.length===0 && (
+                  <div className="text-center py-8 space-y-4">
+                    <p className="text-gray-500">{familias.length ? "Sin resultados" : "Este evento todavía no tiene familias."}</p>
+                    {!familias.length && fichas.length > 0 && <button onClick={abrirTraer} className="bg-violet-600 text-white rounded-xl px-5 py-3 text-sm font-semibold">Traer familias de otros eventos</button>}
+                  </div>
+                )}
               </div>
               {familiaAbierta && (
-                <PerfilFamiliaScreen key={familiaAbierta.id} integrado familia={familiaAbierta} {...propsPerfil} />
+                <PerfilFamiliaScreen key={`${eventoId}-${familiaAbierta.id}`} integrado familia={familiaAbierta} {...propsPerfil} />
               )}
               </div>
             </>
@@ -3135,7 +2973,7 @@ export default function App() {
 
           {/* SERVICIOS */}
           {menu==="servicios" && (
-            <ServiciosView talleres={talleres} ofrecimientos={ofrecimientos} familias={familias}
+            <ServiciosView objetivo={eventoActual?.talleres_objetivo || 0} talleres={talleres} ofrecimientos={ofrecimientos} familias={familias}
               onAddTaller={handleAddTaller} onEditTaller={handleEditTaller} onDeleteTaller={handleDeleteTaller}
               onAddOfrecimiento={handleAddOfrecimiento} onDeleteOfrecimiento={handleDeleteOfrecimiento} />
           )}
@@ -3165,7 +3003,7 @@ function RecientesView({ visitas, familias, onVerPerfil }) {
 
   useEffect(() => {
     if (!loaded) {
-      supabase.from("conversaciones").select("*, profiles(nombre)").order("created_at", { ascending: false })
+      supabase.from("conversaciones").select("*, profiles(nombre)").eq("evento_id", EVENTO.id).order("created_at", { ascending: false })
         .then(({ data }) => { setConversaciones(data || []); setLoaded(true); });
     }
   }, [loaded]);
@@ -3236,7 +3074,7 @@ function ParticipantesView({ familias, onVerFamilia }) {
       const familiasUnicas = [...new Map(lista.map(p => [p.familia.id, p.familia])).values()];
       const ids = familiasUnicas.map(f => f.id);
       const { data: notas } = await supabase.from("conversaciones")
-        .select("familia_id, nota, created_at")
+        .select("familia_id, nota, created_at").eq("evento_id", EVENTO.id)
         .in("familia_id", ids)
         .order("created_at", { ascending: false });
       const notasPorFamilia = {};
@@ -3246,11 +3084,7 @@ function ParticipantesView({ familias, onVerFamilia }) {
       });
       const payloadFamilias = familiasUnicas.map(f => ({ nombre: f.nombre, notas: notasPorFamilia[f.id] || [] }));
 
-      const resp = await fetch("/api/insights-grado", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ grado, familias: payloadFamilias }),
-      });
+      const resp = await pedirIA("/api/insights-grado", { grado, familias: payloadFamilias });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || "Error generando los insights.");
       setInsights(data.insights);

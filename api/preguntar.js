@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { exigirAprobado } from "./_lib/sesion.js";
 import { esReintentable, mensajeAmigable } from "./_lib/anthropic-errores.js";
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
@@ -44,8 +45,10 @@ export default async function handler(req, res) {
     res.status(500).json({ error: "Falta configurar ANTHROPIC_API_KEY en las variables de entorno de Vercel" });
     return;
   }
+  if (!(await exigirAprobado(req, res))) return;
 
   const { pregunta, historial, familias, voluntarios, talleres, ofrecimientos } = req.body || {};
+  const evento = typeof req.body?.evento === "string" ? req.body.evento.slice(0, 120) : "";
   if (!pregunta || typeof pregunta !== "string") {
     res.status(400).json({ error: "Falta la pregunta" });
     return;
@@ -61,7 +64,7 @@ export default async function handler(req, res) {
     model: "claude-opus-4-8",
     max_tokens: 1500,
     output_config: { effort: "medium" },
-    system: `${SYSTEM}\n\nDATOS DEL CAMPAMENTO:\n\n${contexto}`,
+    system: `${SYSTEM}${evento ? `\n\nEvento actual: ${evento}.` : ""}\n\nDATOS DEL CAMPAMENTO:\n\n${contexto}`,
     messages: [...historialValido, { role: "user", content: pregunta }],
   });
 

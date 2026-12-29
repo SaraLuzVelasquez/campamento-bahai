@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { rangoFechas, haTerminado } from "./fechas.js";
 
 // ── Vista de ordenador: menú lateral, barra superior y panel de inicio ────────
 
@@ -27,7 +28,7 @@ export function Icono({ nombre, className = "w-5 h-5" }) {
   );
 }
 
-export function MenuLateral({ activo, onIr, onComunicados, onAsistente, onAdmin, onSalir, onEntrar }) {
+export function MenuLateral({ evento, onEventos, activo, onIr, onComunicados, onAsistente, onAdmin, onSalir }) {
   const principal = [
     { id: "home", label: "Inicio", icono: "inicio" },
     { id: "familias", label: "Familias", icono: "familias" },
@@ -45,10 +46,11 @@ export function MenuLateral({ activo, onIr, onComunicados, onAsistente, onAdmin,
 
   return (
     <aside className="hidden lg:flex w-64 flex-shrink-0 flex-col bg-white rounded-[28px] m-5 mr-0 p-3 overflow-y-auto">
-      <div className="px-4 pt-4 pb-6">
-        <p className="titulo-ancho text-[22px] leading-[1.05] font-bold text-tinta">Campamento<br />Urbano</p>
-        <p className="text-[13px] text-gray-500 mt-1.5">Centro Bahá'í · Madrid</p>
-      </div>
+      <button onClick={onEventos} aria-label={`Evento abierto: ${evento?.nombre || "ninguno"}. Cambiar o crear evento`} className="group text-left px-4 pt-4 pb-4 mb-3 rounded-[20px] hover:bg-violet-50 transition-colors">
+        <span className="titulo-ancho block text-[22px] leading-[1.08] font-bold text-tinta break-words">{evento?.nombre || "Eventos"}</span>
+        <span className="block text-[13px] text-gray-500 mt-1.5">{rangoFechas(evento)}</span>
+        <span className="flex items-center gap-1.5 text-[14px] font-semibold text-violet-600 mt-3">Cambiar evento<svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 9l4-4 4 4M8 15l4 4 4-4" /></svg></span>
+      </button>
       <nav className="space-y-1" aria-label="Secciones">
         {principal.map(i => (
           <button key={i.id} onClick={() => onIr(i.id)} aria-current={activo === i.id ? "page" : undefined}
@@ -67,7 +69,6 @@ export function MenuLateral({ activo, onIr, onComunicados, onAsistente, onAdmin,
       <div className="mt-auto pt-6 space-y-1">
         <a href="/inscripcion" target="_blank" rel="noopener noreferrer" className={`${base} text-violet-600 hover:bg-violet-50`}><Icono nombre="enlace" />Página de familias</a>
         {onSalir && <button onClick={onSalir} className={`${base} text-gray-500 hover:bg-gray-100`}><Icono nombre="salir" />Cerrar sesión</button>}
-        {onEntrar && <button onClick={onEntrar} className={`${base} bg-tinta text-white hover:bg-black`}><Icono nombre="salir" />Iniciar sesión</button>}
       </div>
     </aside>
   );
@@ -139,8 +140,8 @@ function conversacionesPorSemana(conversaciones) {
 }
 
 export function PanelInicio({
-  publico = false, familias, voluntarios, talleres, conversaciones = [], perfiles = [], cursos, esAdmin, semanaPorGrado = [],
-  onIr, onVerCurso, onVerFamilia, onVerLista, onNuevaFamilia, onComunicados, onAsistente, onAdmin, onEntrar,
+  evento, onTraerFamilias, familias, voluntarios, talleres, conversaciones = [], perfiles = [], cursos, esAdmin, semanaPorGrado = [],
+  onIr, onVerCurso, onVerFamilia, onVerLista, onNuevaFamilia, onComunicados, onAsistente, onAdmin,
 }) {
   const [copiado, setCopiado] = useState("");
   const enlace = `${window.location.origin}/inscripcion`;
@@ -181,21 +182,14 @@ export function PanelInicio({
     esAdmin && { n: pendientes, label: "Cuentas por aprobar", nota: "Personas que han pedido acceso", ver: onAdmin },
   ].filter(a => a && a.n > 0);
 
-  const acciones = publico
-    ? [
-        { label: "Preinscripción", icono: "mas", href: "/inscripcion" },
-        { label: "Familias", icono: "familias", accion: () => onIr("familias") },
-        { label: "Participantes", icono: "participantes", accion: () => onIr("participantes") },
-        { label: "Talleres", icono: "servicios", accion: () => onIr("servicios") },
-      ]
-    : [
-        { label: "Nueva familia", icono: "mas", accion: onNuevaFamilia },
-        { label: "Nuevo comunicado", icono: "comunicado", accion: onComunicados },
-        { label: "Preguntar a la IA", icono: "ia", accion: onAsistente },
-        { label: "Visitas", icono: "visitas", accion: () => onIr("actividad") },
-        { label: "Talleres", icono: "servicios", accion: () => onIr("servicios") },
-        { label: copiado || "Copiar enlace familias", icono: "enlace", accion: copiar },
-      ];
+  const acciones = [
+    { label: "Nueva familia", icono: "mas", accion: onNuevaFamilia },
+    { label: "Nuevo comunicado", icono: "comunicado", accion: onComunicados },
+    { label: "Preguntar a la IA", icono: "ia", accion: onAsistente },
+    { label: "Visitas", icono: "visitas", accion: () => onIr("actividad") },
+    { label: "Talleres", icono: "servicios", accion: () => onIr("servicios") },
+    { label: copiado || "Copiar enlace familias", icono: "enlace", accion: copiar },
+  ];
 
   const cifras = [
     { label: "Familias", n: familias.length, icono: "familias", ir: "familias" },
@@ -205,7 +199,14 @@ export function PanelInicio({
 
   return (
     <div className="hidden lg:block space-y-5 pb-6">
-      <div className={`grid gap-4 ${publico ? "grid-cols-4" : "grid-cols-3 xl:grid-cols-6"}`}>
+      {familias.length === 0 && (
+        <section className="bg-violet-600 text-white rounded-[28px] p-6 flex items-center justify-between gap-6">
+          <div><h2 className="titulo-ancho text-[20px] font-semibold">{evento?.nombre} aún no tiene familias</h2>
+            <p className="text-[15px] text-white/85 mt-1">{onTraerFamilias ? "Trae las que ya conocéis o añade una nueva." : "Añade la primera para empezar."}</p></div>
+          {onTraerFamilias && <button onClick={onTraerFamilias} className="bg-white text-tinta rounded-2xl px-5 py-3.5 text-[15px] font-semibold hover:bg-violet-50 flex-shrink-0">Traer familias</button>}
+        </section>
+      )}
+      <div className={`grid gap-4 grid-cols-3 xl:grid-cols-6`}>
         {acciones.map((a, i) => {
           const clase = `h-[92px] rounded-[24px] flex flex-col items-center justify-center gap-2 px-2 text-[15px] font-medium transition-colors ${i === 0 ? "bg-tinta text-white hover:bg-black" : "bg-white text-tinta hover:bg-violet-50"}`;
           const dentro = <><Icono nombre={a.icono} className={`w-6 h-6 ${i === 0 ? "" : "text-violet-600"}`} /><span aria-live="polite" className="text-center leading-tight">{a.label}</span></>;
@@ -214,7 +215,7 @@ export function PanelInicio({
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[1.75fr_1fr] gap-5">
-        <Tarjeta titulo="El campamento">
+        <Tarjeta titulo={evento && haTerminado(evento) ? "Así fue el evento" : "El evento"}>
           <div className="grid grid-cols-3 gap-3 mb-3">
             {cifras.map(c => (
               <button key={c.label} onClick={() => onIr(c.ir)} className="relative text-left bg-[#f1f4fb] hover:bg-violet-100 transition-colors rounded-[22px] p-4">
@@ -256,12 +257,6 @@ export function PanelInicio({
           </div>
         </Tarjeta>
 
-        {publico ? (
-          <Tarjeta titulo="Para organizadores" nota="El resto del panel es solo para el equipo" className="flex flex-col">
-            <p className="text-[15px] text-gray-600">Con tu cuenta ves las conversaciones con las familias, los avisos pendientes y los comunicados.</p>
-            <button onClick={onEntrar} className="mt-5 self-start bg-violet-600 hover:bg-violet-700 text-white font-semibold text-[15px] rounded-2xl px-6 py-3">Iniciar sesión</button>
-          </Tarjeta>
-        ) : (
           <Tarjeta titulo="Últimas conversaciones">
             {recientes.length === 0 ? <p className="text-[14px] text-gray-500">Cuando habléis con una familia, lo verás aquí.</p> : (
               <ul className="space-y-2">
@@ -289,10 +284,8 @@ export function PanelInicio({
               ))}
             </div>
           </Tarjeta>
-        )}
       </div>
 
-      {!publico && (
         <div className="grid grid-cols-2 xl:grid-cols-[1.55fr_1fr_.85fr] gap-5">
           <Tarjeta titulo="Mensajes por semana" nota="Últimas seis semanas con actividad" className="col-span-2 xl:col-span-1 flex flex-col">
             {semanas.length === 0 ? <p className="text-[14px] text-gray-500">Todavía no hay mensajes registrados.</p> : (
@@ -364,7 +357,6 @@ export function PanelInicio({
             </div>
           </section>
         </div>
-      )}
     </div>
   );
 }

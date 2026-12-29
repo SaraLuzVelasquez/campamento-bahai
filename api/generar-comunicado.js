@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { exigirAprobado } from "./_lib/sesion.js";
 import { esReintentable, mensajeAmigable } from "./_lib/anthropic-errores.js";
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
@@ -63,8 +64,10 @@ export default async function handler(req, res) {
     res.status(500).json({ error: "Falta configurar ANTHROPIC_API_KEY en las variables de entorno de Vercel" });
     return;
   }
+  if (!(await exigirAprobado(req, res))) return;
 
   const { idea, familias } = req.body || {};
+  const evento = typeof req.body?.evento === "string" ? req.body.evento.slice(0, 120) : "";
   if (!idea || typeof idea !== "string" || !Array.isArray(familias) || familias.length === 0) {
     res.status(400).json({ error: "Faltan datos: idea y familias" });
     return;
@@ -77,7 +80,7 @@ export default async function handler(req, res) {
       effort: "high",
       format: { type: "json_schema", schema: SCHEMA },
     },
-    system: SYSTEM,
+    system: evento ? `${SYSTEM}\n\nEvento actual: ${evento}.` : SYSTEM,
     messages: [
       {
         role: "user",

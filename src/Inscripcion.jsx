@@ -1,10 +1,11 @@
 import "@fontsource-variable/urbanist";
 import { useEffect, useRef, useState } from "react";
+import { rangoFechas, haTerminado, semanasDe } from "./fechas.js";
 
 // ── Página de familias (/inscripcion) ─────────────────────────────────────────
 // VERSIÓN DE PRUEBA: recorre la preinscripción completa pero no guarda ni envía
 // nada. Los datos viven en memoria y se pierden al cerrar la página.
-// No se conecta a la base de datos ni lee datos de otras familias.
+// Solo lee los datos públicos del evento principal (nombre, fechas, lugar, horario).
 
 const GRADOS = [
   { id: "Huevito", nota: "Los más pequeños" },
@@ -12,9 +13,11 @@ const GRADOS = [
   { id: "Prejuvenil", nota: "Los mayores" },
   { id: "No lo sé", nota: "Lo vemos juntos" },
 ];
-const SEMANAS = ["Semana 1", "Semana 2", "Semana 3", "Semana 4"];
 const PARENTESCOS = ["Madre", "Padre", "Abuela", "Abuelo", "Otro"];
 const NINO_VACIO = { nombre: "", edad: "", grado: "", alergias: "", semanas: [] };
+
+const URL_BASE = "https://uufznuiclxuevcpznwll.supabase.co";
+const CLAVE_PUBLICA = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV1ZnpudWljbHh1ZXZjcHpud2xsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3MDA4NjIsImV4cCI6MjA5ODI3Njg2Mn0.cqi5XePwSu7q192PZ2L15hOoRqmMvbQOpO3uZ8qwHvU";
 
 // ── Dibujos ───────────────────────────────────────────────────────────────────
 
@@ -133,7 +136,7 @@ function Cabecera({ titulo, paso, onAtras }) {
 
 // ── Pantallas ─────────────────────────────────────────────────────────────────
 
-function Portada({ ninos, enviado, onEmpezar, onIr }) {
+function Portada({ evento, ninos, enviado, onEmpezar, onIr }) {
   const [nombre, setNombre] = useState("");
   const hoy = new Date();
   const dia = hoy.toLocaleDateString("es-ES", { weekday: "long" });
@@ -144,6 +147,7 @@ function Portada({ ninos, enviado, onEmpezar, onIr }) {
     <>
       <p className="text-[28px] leading-tight text-[#77716c]">¡Hola!</p>
       <h1 className="text-[clamp(34px,11vw,46px)] leading-[1.02] whitespace-nowrap font-semibold tracking-tight">Mi campamento</h1>
+      {evento && !haTerminado(evento) && <p className="text-[18px] font-semibold mt-1">{evento.nombre}</p>}
       <p className="text-[21px] font-semibold mt-3"><span className="text-[#77716c] first-letter:uppercase inline-block">{dia}</span> {fecha}</p>
 
       <div className="mt-5"><AvisoPrueba /></div>
@@ -177,14 +181,14 @@ function Portada({ ninos, enviado, onEmpezar, onIr }) {
   );
 }
 
-function PasoNinos({ ninos, setNinos, onSeguir, onAtras }) {
+function PasoNinos({ semanas, ninos, setNinos, onSeguir, onAtras }) {
   const [intentado, setIntentado] = useState(false);
   const cambiar = (i, cambio) => setNinos(ninos.map((n, j) => j === i ? { ...n, ...cambio } : n));
   const edadValida = (n) => Number(n.edad) >= 1 && Number(n.edad) <= 17;
   const seguir = (e) => {
     e.preventDefault();
     setIntentado(true);
-    if (ninos.every(n => n.nombre.trim() && edadValida(n) && n.semanas.length)) onSeguir();
+    if (ninos.every(n => n.nombre.trim() && edadValida(n) && (!semanas.length || n.semanas.length))) onSeguir();
   };
 
   return (
@@ -206,7 +210,7 @@ function PasoNinos({ ninos, setNinos, onSeguir, onAtras }) {
               <input className={`${CAMPO} max-w-[130px]`} inputMode="numeric" maxLength={2} value={n.edad} onChange={e => cambiar(i, { edad: e.target.value.replace(/\D/g, "") })} />
             </Campo>
             <Opciones label="Grupo" opciones={GRADOS} valor={n.grado} onChange={grado => cambiar(i, { grado })} />
-            <Opciones label="¿Qué semanas viene?" multiple opciones={SEMANAS} valor={n.semanas} onChange={semanas => cambiar(i, { semanas })} error={intentado && !n.semanas.length && "Elige al menos una semana"} />
+            {semanas.length > 1 && <Opciones label="¿Qué semanas viene?" multiple opciones={semanas} valor={n.semanas} onChange={semanas => cambiar(i, { semanas })} error={intentado && !n.semanas.length && "Elige al menos una semana"} />}
             <Campo label="Alergias o cuidados" ayuda="Déjalo vacío si no hay nada que debamos saber.">
               <textarea rows={2} className={`${CAMPO} h-auto py-3.5 resize-none`} value={n.alergias} onChange={e => cambiar(i, { alergias: e.target.value })} />
             </Campo>
@@ -256,7 +260,7 @@ function Resumen({ ninos, adulto }) {
         <div key={i} className="rounded-[28px] bg-[#e6743a] p-5">
           <p className="text-[24px] font-semibold leading-tight">{n.nombre}, {n.edad} {n.edad === "1" ? "año" : "años"}</p>
           <p className="text-[16px] font-medium mt-1">{n.grado && n.grado !== "No lo sé" ? n.grado : "Grupo por decidir"}</p>
-          <p className="text-[16px] font-medium">{[...n.semanas].sort().join(", ")}</p>
+          {n.semanas.length > 0 && <p className="text-[16px] font-medium">{[...n.semanas].sort().join(", ")}</p>}
           {n.alergias.trim() && <p className="text-[16px] font-medium mt-2 pt-2 border-t-2 border-black/20">Cuidados: {n.alergias}</p>}
         </div>
       ))}
@@ -303,7 +307,7 @@ function Pagos({ ninos, enviado, onIr, onEmpezar }) {
         <div className="space-y-3">
           {ninos.map((n, i) => (
             <div key={i} className="rounded-[28px] bg-[#ebbdef] p-5 flex items-center justify-between gap-3">
-              <div><p className="text-[21px] font-semibold leading-tight">{n.nombre}</p><p className="text-[16px] font-medium">{n.semanas.length} {n.semanas.length === 1 ? "semana" : "semanas"}</p></div>
+              <div><p className="text-[21px] font-semibold leading-tight">{n.nombre}</p>{n.semanas.length > 0 && <p className="text-[16px] font-medium">{n.semanas.length} {n.semanas.length === 1 ? "semana" : "semanas"}</p>}</div>
               <span className="rounded-full bg-black/10 px-4 py-2 text-[15px] font-semibold text-center">Importe por confirmar</span>
             </div>
           ))}
@@ -338,6 +342,17 @@ export default function Inscripcion() {
   const [ninos, setNinos] = useState([NINO_VACIO]);
   const [adulto, setAdulto] = useState({ nombre: "", parentesco: "", telefono: "", correo: "" });
   const [enviado, setEnviado] = useState(false);
+  const [evento, setEvento] = useState(null);
+
+  useEffect(() => {
+    fetch(`${URL_BASE}/rest/v1/eventos?select=nombre,fecha_inicio,fecha_fin,lugar,horario,programa&principal=is.true`, { headers: { apikey: CLAVE_PUBLICA } })
+      .then(r => r.ok ? r.json() : []).then(([e]) => { if (e) setEvento(e); }).catch(() => {});
+  }, []);
+
+  // Si el evento principal ya pasó, el siguiente aún no tiene fechas
+  const pasado = haTerminado(evento);
+  const todas = pasado ? [] : semanasDe(evento);
+  const semanas = todas.length > 1 ? todas : [];
 
   const ir = (p) => { setPantalla(p); window.scrollTo(0, 0); };
   const empezar = (nombre) => {
@@ -350,21 +365,21 @@ export default function Inscripcion() {
       <Paisaje />
       <main className="relative min-h-screen flex items-start sm:items-center justify-center px-3 py-6 sm:py-10">
         <div className="w-full max-w-[430px] bg-[#f7f6f5] rounded-[44px] px-6 pt-9 pb-6">
-          {pantalla === "portada" && <Portada ninos={ninos} enviado={enviado} onEmpezar={empezar} onIr={ir} />}
-          {pantalla === "ninos" && <PasoNinos ninos={ninos} setNinos={setNinos} onSeguir={() => ir("contacto")} onAtras={() => ir("portada")} />}
+          {pantalla === "portada" && <Portada evento={evento} ninos={ninos} enviado={enviado} onEmpezar={empezar} onIr={ir} />}
+          {pantalla === "ninos" && <PasoNinos semanas={semanas} ninos={ninos} setNinos={setNinos} onSeguir={() => ir("contacto")} onAtras={() => ir("portada")} />}
           {pantalla === "contacto" && <PasoContacto adulto={adulto} setAdulto={setAdulto} onSeguir={() => ir("revision")} onAtras={() => ir("ninos")} />}
           {pantalla === "revision" && <PasoRevision ninos={ninos} adulto={adulto} onTerminar={() => { setEnviado(true); ir("fin"); }} onAtras={() => ir("contacto")} />}
           {pantalla === "fin" && <Fin ninos={ninos} adulto={adulto} onIr={ir} />}
           {pantalla === "pagos" && <Pagos ninos={ninos} enviado={enviado} onIr={ir} onEmpezar={empezar} />}
           {pantalla === "info" && (
             <Lista titulo="Fechas y lugar" onAtras={() => ir("portada")}
-              filas={[["Dónde", "Centro Bahá'í de Estudios, C/ Pamplona 9, Madrid"], ["Horario", "De 9 a 14 h"], ["Fechas", "Por confirmar"]]}
-              nota="La última edición fue del 6 al 31 de julio de 2026." />
+filas={[["Dónde", evento?.lugar || "Por confirmar"], ["Horario", evento?.horario || "Por confirmar"], ["Fechas", pasado ? "Por confirmar" : rangoFechas(evento)]]}
+              nota={pasado ? `La última edición, ${evento.nombre}, fue del ${rangoFechas(evento).replace(" – ", " al ")}.` : null} />
           )}
           {pantalla === "dia" && (
             <Lista titulo="Un día en el campamento" onAtras={() => ir("portada")}
-              filas={[["8:30", "Llegada"], ["9:00", "Oraciones"], ["9:30", "Sesión, primera parte"], ["10:30", "Merienda"], ["10:45", "Sesión, segunda parte"], ["11:30", "Parque, juegos y drama"], ["12:00", "Taller"], ["13:30", "Reflexión conjunta"], ["14:00", "Salida"]]}
-              nota="Es el horario de 2026. Los días de excursión cambia." />
+              filas={(evento?.programa || []).map(p => [p.hora, p.titulo])}
+              nota={evento?.programa?.length ? "Es un horario orientativo. Los días de excursión cambia." : "Todavía estamos preparando el horario."} />
           )}
         </div>
       </main>
